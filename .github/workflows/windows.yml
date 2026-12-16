@@ -22,11 +22,13 @@ jobs:
             Get-Content error.txt -ErrorAction SilentlyContinue
             throw "Test failed"
           }
-          [IO.File]::WriteAllText("$pwd/SHA256SUMS", (Get-FileHash TickDock.exe).Hash.ToLower() + "  TickDock.exe`n")
           $p = Start-Process .\TickDock.exe -ArgumentList '--check' -Wait -PassThru
           if ($p.ExitCode) { throw 'Startup failed' }
           Get-Content check.txt
           Remove-Item check.txt
+      - name: Build installer and verify install, startup and removal
+        shell: pwsh
+        run: ./packaging/windows.ps1
       - uses: actions/upload-artifact@v6
         with:
           name: TickDock
