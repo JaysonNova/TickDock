@@ -20,7 +20,7 @@ sealed class Quote
     public string Percent => Change.ToString("+0.00;-0.00;0.00", CultureInfo.InvariantCulture) + "%";
 }
 
-sealed class Market
+sealed partial class Market
 {
     static readonly HttpClient Web = new HttpClient { Timeout = TimeSpan.FromSeconds(9) };
     static readonly TimeZoneInfo Eastern = TimeZoneInfo.FindSystemTimeZoneById("Eastern Standard Time");
@@ -30,6 +30,8 @@ sealed class Market
     public readonly bool Crypto;
     public string Label => Crypto ? Code.Substring(0, Code.Length - 4) : Code;
     public Quote Last;
+    public string Source => Crypto ? (Streaming?"Binance WS":"Binance REST") : (Last==tv?"TradingView":"腾讯证券");
+    Quote tv;
     public bool Failed, Streaming;
     public List<KeyValuePair<string,double>> Days = new List<KeyValuePair<string,double>>();
     string qualified;
@@ -78,7 +80,7 @@ sealed class Market
         var q = (object[])((Map)item["qt"])[key];
         item.TryGetValue("pandata", out object pan);
         var next = Stock(Num(q[3]), Num(q[32]), (string)q[30], pan as Map, (string)q[0] == "delay");
-        if (Last == null || next.Utc >= Last.Utc) Last = next;
+        if (Last == null || (next.Utc > Last.Utc && !(Last == tv && !tv.Delayed && DateTime.UtcNow-tv.Utc < TimeSpan.FromSeconds(10) && tv.Session==next.Session))) Last = next;
         string full = (string)q[2];
         if (full.StartsWith(Code + ".", StringComparison.Ordinal) && System.Text.RegularExpressions.Regex.IsMatch(full, "^[A-Z0-9.]+$"))
             qualified = full;
@@ -123,20 +125,22 @@ sealed class Market
                 if (DateTime.UtcNow - candlesAt > TimeSpan.FromMinutes(5))
                 {
                     try { History((object[])new JavaScriptSerializer().DeserializeObject(await Web.GetStringAsync(
-                        Binance + "klines?symbol=" + Code + "&interval=1d&limit=30"))); candlesAt = DateTime.UtcNow; }
+                        Binance + "klines?symbol=" + Code + "&interval=1d&limit=365"))); candlesAt = DateTime.UtcNow; }
                     catch (Exception) { /* History is optional. */ }
                 }
             }
             else
             {
                 string key = qualified ?? Code;
-                ReadStock(await Web.GetStringAsync(Tencent + key + ",day,,,30,qfq"), "us" + key);
+                bool history = DateTime.UtcNow - candlesAt > TimeSpan.FromMinutes(5);
+                ReadStock(await Web.GetStringAsync(Tencent + key + (history ? ",day,,,260,qfq" : ",day,,,2,qfq")), "us" + key);
+                if (history && Days.Count > 2) candlesAt = DateTime.UtcNow;
                 Failed = false;
                 if (key == Code && qualified != null && Days.Count == 0)
-                    ReadStock(await Web.GetStringAsync(Tencent + qualified + ",day,,,30,qfq"), "us" + qualified);
+                    ReadStock(await Web.GetStringAsync(Tencent + qualified + ",day,,,260,qfq"), "us" + qualified);
             }
         }
-        catch (Exception e) { Failed = true; Error = e.GetBaseException().Message; }
+        catch (Exception e) { Failed = Last == null || Last != tv || Last.Old; Error = e.GetBaseException().Message; }
         finally { busy = false; }
     }
 

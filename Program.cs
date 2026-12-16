@@ -23,7 +23,7 @@ sealed partial class Dock
                     await System.Threading.Tasks.Task.Delay(22000);
                     File.WriteAllLines("check.txt", app.items.Select(m => m.Code + " " +
                         (m.Last == null ? "unavailable" : m.Last.Session + " " + m.Last.PriceText) +
-                        " stream=" + m.Streaming + " bars=" + m.Days.Count + " " + m.Error));
+                        " source=" + m.Source + " stream=" + m.Streaming + " feed=" + m.FeedState + " events=" + m.Received + " bars=" + m.Days.Count + " " + m.Error));
                     app.Close();
                 };
                 Application.Run(app);
@@ -77,7 +77,12 @@ sealed partial class Dock
             m.Days.Clear();
             double[] demoPrices={40,41,40.4,41.5,42,41.2,40,38.8,39.1,40.8,41,40.3,41.2,41.1,42.8,42.3,43.8,45,44.1,44.5,43,42.6,43.1,42,42.4,43.3,44.4,43.6,44,44.75};
             for(int j=0;j<demoPrices.Length;j++) m.Days.Add(new KeyValuePair<string,double>("06/"+(j+1).ToString("00"),demoPrices[j]));
-            f.Expand(1);
+            btc.Days=m.Days.Select(x=>new KeyValuePair<string,double>(x.Key,x.Value*1450)).ToList();
+            f.items[2].Days=m.Days.Select(x=>new KeyValuePair<string,double>(x.Key,180-x.Value)).ToList();
+            using(var panel=new Board(f)){
+                panel.Sample(false,-1,"list.png");
+                panel.Sample(true,1,"detail.png");
+            }
             using(var bitmap = new Bitmap(f.Width,f.Height))
             {
                 using(var g = Graphics.FromImage(bitmap)) f.Render(g);
