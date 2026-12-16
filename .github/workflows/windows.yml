@@ -7,7 +7,7 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 6
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - run: dotnet build -c Release
@@ -22,8 +22,12 @@ jobs:
             Get-Content error.txt -ErrorAction SilentlyContinue
             throw "Test failed"
           }
-          (Get-FileHash TickDock.exe).Hash.ToLower() + '  TickDock.exe' | Set-Content SHA256SUMS -Encoding ascii
-      - uses: actions/upload-artifact@v4
+          [IO.File]::WriteAllText("$pwd/SHA256SUMS", (Get-FileHash TickDock.exe).Hash.ToLower() + "  TickDock.exe`n")
+          $p = Start-Process .\TickDock.exe -ArgumentList '--check' -Wait -PassThru
+          if ($p.ExitCode) { throw 'Startup failed' }
+          Get-Content check.txt
+          Remove-Item check.txt
+      - uses: actions/upload-artifact@v6
         with:
           name: TickDock
           path: dist/

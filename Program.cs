@@ -13,6 +13,23 @@ sealed partial class Dock
     {
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
+        if (args.Contains("--check"))
+        {
+            using (var app = new Dock(true))
+            {
+                app.Shown += async (s,e) =>
+                {
+                    app.Begin();
+                    await System.Threading.Tasks.Task.Delay(22000);
+                    File.WriteAllLines("check.txt", app.items.Select(m => m.Code + " " +
+                        (m.Last == null ? "unavailable" : m.Last.Session + " " + m.Last.PriceText) +
+                        " stream=" + m.Streaming + " bars=" + m.Days.Count + " " + m.Error));
+                    app.Close();
+                };
+                Application.Run(app);
+            }
+            return 0;
+        }
         if (args.Contains("--test"))
         {
             try { Test(); return 0; }

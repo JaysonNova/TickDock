@@ -34,6 +34,8 @@ sealed class Market
     public List<KeyValuePair<string,double>> Days = new List<KeyValuePair<string,double>>();
     string qualified;
     bool busy;
+    DateTime candlesAt;
+    public string Error;
 
     public Market(string symbol)
     {
@@ -118,10 +120,10 @@ sealed class Market
             {
                 if (Last == null || DateTime.UtcNow - Last.Utc > TimeSpan.FromSeconds(12))
                     Coin(await Web.GetStringAsync(Binance + "ticker/24hr?symbol=" + Code), false);
-                if (Days.Count == 0)
+                if (DateTime.UtcNow - candlesAt > TimeSpan.FromMinutes(5))
                 {
                     try { History((object[])new JavaScriptSerializer().DeserializeObject(await Web.GetStringAsync(
-                        Binance + "klines?symbol=" + Code + "&interval=1d&limit=30"))); }
+                        Binance + "klines?symbol=" + Code + "&interval=1d&limit=30"))); candlesAt = DateTime.UtcNow; }
                     catch (Exception) { /* History is optional. */ }
                 }
             }
@@ -134,7 +136,7 @@ sealed class Market
                     ReadStock(await Web.GetStringAsync(Tencent + qualified + ",day,,,30,qfq"), "us" + qualified);
             }
         }
-        catch (Exception) { Failed = true; }
+        catch (Exception e) { Failed = true; Error = e.GetBaseException().Message; }
         finally { busy = false; }
     }
 
