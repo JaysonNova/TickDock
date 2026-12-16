@@ -1,0 +1,71 @@
+using System;
+using System.Drawing;
+using System.Windows.Forms;
+using System.IO;
+using System.Linq;
+using System.Collections.Generic;
+using System.Web.Script.Serialization;
+
+sealed partial class Dock
+{
+    [STAThread]
+    static int Main(string[] args)
+    {
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
+        if (args.Contains("--test"))
+        {
+            try { Test(); return 0; }
+            catch(Exception e) { File.WriteAllText("error.txt",e.ToString()); return 1; }
+        }
+        using (var single = new System.Threading.Mutex(true, @"Local\TickDock.UI", out var first))
+        {
+            if (first) Application.Run(new Dock(false));
+            else MessageBox.Show("TickDock 已在运行。双击系统托盘图标可以显示或隐藏行情条。");
+        }
+        return 0;
+    }
+
+    static void Check(bool value,string name)
+    {
+        if (!value) throw new Exception(name);
+    }
+
+    static void Test()
+    {
+        Check(Parse("btc,IBIT nvda BTCUSDT").Length==3 && Parse("x/?")==null,"symbols");
+        var q = new string[33];
+        q[0]="delay"; q[2]="IBIT.OQ"; q[3]="43"; q[30]="2026-07-14 16:00:00"; q[32]="-1";
+        var pan = new Dictionary<string,object> {{"last","44.75"},{"pct","4.07"},{"time","2026-07-15 08:55:00"}};
+        string body = new JavaScriptSerializer().Serialize(new { data=new { usIBIT=new { qt=new { usIBIT=q }, pandata=pan,
+            day=new[]{new[]{"2026-07-13","0","42"},new[]{"2026-07-14","0","43"},new[]{"2026-07-15","0","44"}} } } });
+        var m = new Market("IBIT");
+        m.ReadStock(body,"usIBIT");
+        Check(m.Last.Session=="盘前" && m.Last.Utc.Hour==12 && m.Last.Price==44.75 && m.Days.Count==3,"pre-market and DST");
+        pan["time"]="2026-07-14 18:55:00";
+        Check(Market.Stock(43,-1,q[30],pan,false).Session=="盘后","post");
+        pan["time"]="2026-07-14 21:55:00";
+        Check(Market.Stock(43,-1,q[30],pan,false).Session=="夜盘","overnight");
+        Check(Market.Stock(43,-1,"2026-12-16 10:01:30",pan,false).Utc.Hour==15,"winter and stale extended price");
+        var btc = new Market("BTCUSDT");
+        btc.Coin(@"{""symbol"":""BTCUSDT"",""lastPrice"":""65201.01"",""priceChangePercent"":""2.3"",""closeTime"":1000}",false);
+        btc.Coin(@"{""s"":""BTCUSDT"",""c"":""65210"",""P"":""2.35"",""E"":2000}",true);
+        Check(btc.Last.Price==65210 && btc.Last.Old && btc.Streaming,"stream");
+        using (var f=new Dock(true))
+        {
+            f.items[0]=btc;
+            f.items[1]=m;
+            f.items[2].Last=new Quote { Price=136.52,Change=-0.83,Session="盘前",Delayed=true };
+            foreach(var asset in f.items) asset.Last.Utc=DateTime.UtcNow;
+            m.Days.Clear();
+            double[] demoPrices={40,41,40.4,41.5,42,41.2,40,38.8,39.1,40.8,41,40.3,41.2,41.1,42.8,42.3,43.8,45,44.1,44.5,43,42.6,43.1,42,42.4,43.3,44.4,43.6,44,44.75};
+            for(int j=0;j<demoPrices.Length;j++) m.Days.Add(new KeyValuePair<string,double>("06/"+(j+1).ToString("00"),demoPrices[j]));
+            f.Expand(1);
+            using(var bitmap = new Bitmap(f.Width,f.Height))
+            {
+                using(var g = Graphics.FromImage(bitmap)) f.Render(g);
+                bitmap.Save("preview.png",System.Drawing.Imaging.ImageFormat.Png);
+            }
+        }
+    }
+}
