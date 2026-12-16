@@ -16,14 +16,14 @@ sealed partial class Dock
         readonly TextBox input = new TextBox();
         readonly string[] units = {"USD","JPY","CNY"};
         readonly string[] signs = {"$","¥","¥"};
-        readonly string[] spans = {"1 周","1 月","3 月","1 年"};
+        readonly string[] spans = {"1 日","1 周","1 月","3 月","1 年"};
         readonly Color accent = Color.FromArgb(236,159,45);
         static readonly HttpClient client = new HttpClient {Timeout=TimeSpan.FromSeconds(8)};
         double[] rates = {1,0,0};
         string fxDate = "";
         DateTime fetched;
         bool pending, light;
-        int currency, row=-1, period=1, mx=-1, my=-1;
+        int currency, row=-1, period=0, mx=-1, my=-1;
         double dollars=100;
         int U(int x) => dock.U(x);
         Color C(int dark,int pale) => Color.FromArgb(unchecked((int)0xff000000)|(light?pale:dark));
@@ -76,6 +76,7 @@ sealed partial class Dock
             SelectRow(-1);
             Show(dock);
             Activate();
+            foreach(var asset in dock.items) _=asset.Intraday();
             FetchRates();
         }
 
@@ -148,7 +149,7 @@ sealed partial class Dock
                 input.Show(); input.Focus(); input.SelectAll(); Invalidate();
             }
             else if(row<0 && y>=ListY && y<ListY+dock.items.Length*Step) SelectRow((y-ListY)/Step);
-            else if(row>=0 && y>=246 && y<282 && x>=24 && x<366) {period=(x-24)*4/342; Invalidate();}
+            else if(row>=0 && y>=246 && y<282 && x>=24 && x<366) {period=(x-24)*5/342; Invalidate();}
             else if(row>=0 && y>=150 && y<244) SelectRow(-1);
         }
 
@@ -174,9 +175,14 @@ sealed partial class Dock
         void T(Graphics g,string s,int x,int y,int w,int size,Color color,bool bold=false,int align=0)
         {
             using(var f=new Font("Segoe UI",U(size),bold?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel))
-                TextRenderer.DrawText(g,s,f,new Rectangle(U(x),U(y),U(w),U(size+9)),color,
-                    TextFormatFlags.SingleLine|TextFormatFlags.NoPadding|TextFormatFlags.EndEllipsis|
-                    TextFormatFlags.VerticalCenter|(align==1?TextFormatFlags.Right:align==2?TextFormatFlags.HorizontalCenter:TextFormatFlags.Left));
+            using(var brush=new SolidBrush(color))
+            using(var format=new StringFormat(StringFormat.GenericTypographic)){
+                format.Alignment=align==1?StringAlignment.Far:align==2?StringAlignment.Center:StringAlignment.Near;
+                format.LineAlignment=StringAlignment.Center;
+                format.FormatFlags=StringFormatFlags.NoWrap;
+                format.Trimming=StringTrimming.EllipsisCharacter;
+                g.DrawString(s,f,brush,new RectangleF(U(x),U(y),U(w),U(size+9)),format);
+            }
         }
         void Badge(Graphics g,Market m,int y)
         {
@@ -188,6 +194,7 @@ sealed partial class Dock
         public void RenderBoard(Graphics g)
         {
             g.SmoothingMode=SmoothingMode.AntiAlias;
+            g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
             using(var b=new LinearGradientBrush(ClientRectangle,C(0x3e3931,0xe8e2d6),C(0x19191b,0xf6f5f2),65f))
                 g.FillRectangle(b,ClientRectangle);
             g.DrawIcon(dock.Icon,new Rectangle(U(19),U(17),U(32),U(32)));
@@ -243,23 +250,24 @@ sealed partial class Dock
             T(g,q.PriceText,25,192,230,30,fg,true);
             T(g,q.Percent,220,199,141,20,tint(q.Change),true,1);
             Box(g,24,244,342,36,16,C(0x292928,0xecebe9));
-            for(int i=0;i<4;i++){
-                if(i==period) Box(g,27+i*85,247,81,30,14,C(0x555451,0xffffff));
-                T(g,spans[i],27+i*85,250,81,13,period==i?fg:subtle,i==period,2);
+            for(int i=0;i<5;i++){
+                if(i==period) Box(g,27+i*68,247,64,30,14,C(0x555451,0xffffff));
+                T(g,spans[i],27+i*68,250,64,13,period==i?fg:subtle,i==period,2);
             }
             Plot(g,m,false,0);
             T(g,m.Source+(q.Delayed?" · 延迟":"")+(m.Crypto?"  USDT":"  USD"),25,466,214,12,subtle);
             T(g,q.Utc.ToLocalTime().ToString("MM-dd HH:mm:ss"),224,466,139,12,subtle,false,1);
-            T(g,m.Crypto?"24 小时涨跌幅  ·  UTC 日线":"美东交易时段  ·  腾讯日线",25,490,250,11,subtle);
+            T(g,m.Crypto?"Binance  ·  UTC":period==0?"腾讯分时  ·  美东时间":"腾讯日线  ·  美东日期",25,490,250,11,subtle);
             T(g,"本地时间",270,490,93,11,subtle,false,1);
         }
 
         void Plot(Graphics g,Market m,bool mini,int y)
         {
-            int count=mini?30:(m.Crypto?new[]{7,30,90,365}:new[]{5,22,65,252})[period];
-            var a=m.Days.Skip(Math.Max(0,m.Days.Count-count)).ToArray();
+            bool intraday=mini?m.Minutes.Count>=2:period==0;
+            int count=mini?30:(m.Crypto?new[]{0,7,30,90,365}:new[]{0,5,22,65,252})[period];
+            var a=intraday?m.Minutes.ToArray():m.Days.Skip(Math.Max(0,m.Days.Count-count)).ToArray();
             if(a.Length<2) {
-                if(!mini) T(g,"暂无日线数据",25,350,338,14,subtle,false,2);
+                if(!mini) T(g,"暂无该时段走势",25,350,338,14,subtle,false,2);
                 return;
             }
             int x=mini?195:26, w=mini?66:336, top=mini?y+19:321, h=mini?24:103;
@@ -298,7 +306,7 @@ sealed partial class Dock
 
         public void Sample(bool day,int index,string path)
         {
-            light=day; rates=new[]{1.0,160.82,6.6743}; fxDate="示例汇率";
+            period=2; light=day; rates=new[]{1.0,160.82,6.6743}; fxDate="示例汇率";
             SelectRow(index);
             using(var image=new Bitmap(Width,Height)){
                 using(var g=Graphics.FromImage(image))RenderBoard(g);

@@ -20,10 +20,14 @@ sealed partial class Dock
                 app.Shown += async (s,e) =>
                 {
                     app.Begin();
+                    app.board=new Board(app);
+                    app.board.Open();
                     await System.Threading.Tasks.Task.Delay(22000);
+                    app.board.SelectRow(1);
+                    app.board.Hide();
                     File.WriteAllLines("check.txt", app.items.Select(m => m.Code + " " +
                         (m.Last == null ? "unavailable" : m.Last.Session + " " + m.Last.PriceText) +
-                        " source=" + m.Source + " stream=" + m.Streaming + " feed=" + m.FeedState + " events=" + m.Received + " bars=" + m.Days.Count + " " + m.Error));
+                        " source=" + m.Source + " stream=" + m.Streaming + " feed=" + m.FeedState + " events=" + m.Received + " minutes=" + m.Minutes.Count + " bars=" + m.Days.Count + " " + m.Error));
                     app.Close();
                 };
                 Application.Run(app);
@@ -68,6 +72,14 @@ sealed partial class Dock
         btc.Coin(@"{""symbol"":""BTCUSDT"",""lastPrice"":""65201.01"",""priceChangePercent"":""2.3"",""closeTime"":1000}",false);
         btc.Coin(@"{""s"":""BTCUSDT"",""c"":""65210"",""P"":""2.35"",""E"":2000}",true);
         Check(btc.Last.Price==65210 && btc.Last.Old && btc.Streaming,"stream");
+        var feed = new Market("NVDA");
+        var fields = new Dictionary<string,object>{{"lp",132.5},{"lp_time",1721151660L},{"chp",1.75},{"update_mode","streaming"}};
+        feed.Accept(fields);
+        Check(feed.Source=="TradingView" && !feed.Last.Delayed && feed.Last.Price==132.5,"TV quote");
+        fields["lp_time"]=1721151600L;
+        fields["lp"]=131;
+        feed.Accept(fields);
+        Check(feed.Last.Price==132.5 && feed.Source=="TradingView","out of order quote");
         using (var f=new Dock(true))
         {
             f.items[0]=btc;

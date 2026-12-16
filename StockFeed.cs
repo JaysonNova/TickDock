@@ -31,8 +31,9 @@ sealed partial class Market
             Utc=utc,Session=session,Delayed=!values.TryGetValue("update_mode",out var mode)||Convert.ToString(mode)!="streaming" };
         if(candidate.Price<=0 || utc>DateTime.UtcNow.AddMinutes(1)) return;
         Received++;
-        tv=candidate;
-        if(Last==null || utc>=Last.Utc || (!candidate.Delayed && DateTime.UtcNow-utc<TimeSpan.FromSeconds(10) && Last.Session==session)) {
+
+        if(Last==null || utc>=Last.Utc || (Last!=tv && !candidate.Delayed && DateTime.UtcNow-utc<TimeSpan.FromSeconds(10) && Last.Session==session)) {
+            tv=candidate;
             Last=tv;
             Failed=false;
         }
