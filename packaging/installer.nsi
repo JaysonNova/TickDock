@@ -68,6 +68,7 @@ Section
 SectionEnd
 
 Section "Uninstall"
+    SetOutPath "$TEMP"
     SetShellVarContext current
     Delete "$SMPROGRAMS\TickDock.lnk"
     Delete "$INSTDIR\TickDock.exe"
