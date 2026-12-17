@@ -5,7 +5,7 @@
 
 默认只在 Windows 通知区域显示一只小猫。单击它查看 BTC/USDT、IBIT 和 NVDA 等自选行情，点击外部即可收起。无需注册或填写 API 密钥。
 
-**[下载 Windows 安装包](https://github.com/JaysonNova/TickDock/releases/download/v1.3.0/TickDock-1.3.0-Setup.exe)** · [免安装版](https://github.com/JaysonNova/TickDock/releases/latest/download/TickDock.exe) · [全部版本](https://github.com/JaysonNova/TickDock/releases)
+**[下载 Windows 安装包](https://github.com/JaysonNova/TickDock/releases/download/v1.4.0/TickDock-1.4.0-Setup.exe)** · [免安装版](https://github.com/JaysonNova/TickDock/releases/latest/download/TickDock.exe) · [全部版本](https://github.com/JaysonNova/TickDock/releases)
 
 ![单击托盘小猫打开紧凑自选面板](cat-panel.png)
 
@@ -35,15 +35,15 @@ TickDock 参考了 Koban 的行情轮播与双行布局、自选列表中的迷�
 
 | 版本 | 文件 | 使用方法 |
 | --- | --- | --- |
-| 安装版（推荐） | [TickDock-1.3.0-Setup.exe](https://github.com/JaysonNova/TickDock/releases/download/v1.3.0/TickDock-1.3.0-Setup.exe) | 按中文向导安装。仅为当前用户添加开始菜单快捷方式，无需管理员权限。 |
+| 安装版（推荐） | [TickDock-1.4.0-Setup.exe](https://github.com/JaysonNova/TickDock/releases/download/v1.4.0/TickDock-1.4.0-Setup.exe) | 按中文向导安装。仅为当前用户添加开始菜单快捷方式，无需管理员权限。 |
 | 免安装版 | [TickDock.exe](https://github.com/JaysonNova/TickDock/releases/latest/download/TickDock.exe) | 保存到常用文件夹，双击启动。 |
 
 更新前请右键单击托盘图标，选择「退出 TickDock」。安装版可直接运行新版安装包，免安装版替换原文件即可。两种版本共用自选列表。
 
-发布文件未做数字签名，Windows 可能显示未知发布者提示。可在下载目录打开 PowerShell，运行以下命令，将输出与同一版本的 [SHA256SUMS](https://github.com/JaysonNova/TickDock/releases/download/v1.3.0/SHA256SUMS) 对照。
+发布文件未做数字签名，Windows 可能显示未知发布者提示。可在下载目录打开 PowerShell，运行以下命令，将输出与同一版本的 [SHA256SUMS](https://github.com/JaysonNova/TickDock/releases/download/v1.4.0/SHA256SUMS) 对照。
 
 ```powershell
-Get-FileHash .\TickDock-1.3.0-Setup.exe -Algorithm SHA256
+Get-FileHash .\TickDock-1.4.0-Setup.exe -Algorithm SHA256
 ```
 
 ## 日常操作
@@ -53,6 +53,21 @@ Get-FileHash .\TickDock-1.3.0-Setup.exe -Algorithm SHA256
 - 详情底部显示实际选用的报价来源和本机时间。迷你图优先使用日内数据，缺少分时数据时使用近期日线。
 - 按住左键拖动。右键可刷新、修改自选、切换置顶或回到主屏任务栏上方。
 - 右键小猫可以切换仅托盘模式。完全关闭请右键选择「退出 TickDock」。
+
+### 蜡烛图
+
+打开自选详情，点击周期栏下方的「蜡烛图」。选择会自动保存，所有标的共用。鼠标悬停在图上时，顶部显示选中那根蜡烛的起始时间及开、高、低、收。绿色表示收盘价高于开盘价，红色表示低于开盘价。最新一根在当前周期结束前仍会变化。
+
+<p><img src="candles.png" width="46%" alt="IBIT 常规交易时段 5 分钟 K 线" /> <img src="daily.png" width="46%" alt="IBIT 月视图中的日 K 线" /></p>
+
+| 视图 | 美股与 ETF | 加密货币 |
+| --- | --- | --- |
+| 1 日 | 最近可用常规交易日的 5 分钟线，美东时间 | 近 24 小时的 15 分钟线，UTC |
+| 1 周、1 月、3 月 | 日线 | 日线 |
+| 1 年 | 按自然周合并的周线 | 按自然周合并的周线 |
+
+美股日内蜡烛图按需向 TradingView 查询，缺少数据时尝试 Yahoo Finance。日线来自腾讯证券，币种数据来自 Binance。图表数据和顶部报价来源可能不同。盘前、盘后及夜盘时，顶部可显示扩展报价，日内 K 线仍显示最近可用的常规交易时段。请以图中日期为准。缺少完整数据时可切回折线图。
+
 ### 自选与搜索
 
 点击「+」输入代码、中文名或英文名，在结果里双击标的，调整顺序后保存。支持 1 至 8 个标的。搜索会查询 TradingView，筛选美国主要交易所股票、ETF 和 Binance USDT 现货。离线可搜索内置常见标的或逐个手动输入代码。BTC、ETH 自动补全为 USDT 交易对。
@@ -79,7 +94,7 @@ Get-FileHash .\TickDock-1.3.0-Setup.exe -Algorithm SHA256
 | TradingView | 支持美股和 ETF 的匿名 WebSocket 推送。在线搜索添加的标的会保存交易所信息，手动输入的代码使用[内置映射](StockFeed.cs)，未匹配时只取腾讯。此接口没有公开稳定性承诺，部分报价可能延迟。 |
 | 腾讯证券 | 每 15 秒更新备用报价，并提供美股分时、日线与扩展时段数据。其他美股使用腾讯代码查询。 |
 
-美股默认首选 TradingView。首选报价缺失、比另一来源落后超过 30 秒，或另一来源有更新时段的报价时，自动使用备用来源。行情和走势图可来自不同来源。1 日图显示美股常规时段分时或币种最近 24 小时走势。较长周期以日线根数近似，图上高低值按可见采样点计算。
+美股默认首选 TradingView。首选报价缺失、比另一来源落后超过 30 秒，或另一来源有更新时段的报价时，自动使用备用来源。行情和走势图可来自不同来源。1 日图显示美股常规时段分时或币种最近 24 小时走势。较长周期以日线根数近似，折线图的高低值按可见采样点计算。
 
 盘前、盘后和夜盘取决于上游是否提供该标的的扩展报价。时段标签按美东报价时间分类，无法证明当前正在交易。黄色圆点表示来源标记延迟或未确认实时性，超过 5 分钟显示「旧价」。断线时会保留上次价格。公开接口的可用性、覆盖和时效均无保证，交易前请核对券商报价。
 
