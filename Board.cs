@@ -43,7 +43,7 @@ sealed partial class Dock
 
         public Board(Dock owner)
         {
-            dock=owner;
+            dock=owner; light=dock.prefs.Light;
             AutoScaleMode=AutoScaleMode.None;
             StartPosition=FormStartPosition.Manual;
             FormBorderStyle=FormBorderStyle.None;
@@ -90,7 +90,7 @@ sealed partial class Dock
             if(y<area.Top && dock.Bottom+Height+U(7)<=area.Bottom) y=dock.Bottom+U(7);
             Location=new Point(Math.Max(area.Left,Math.Min(dock.Right,area.Right)-Width),
                 Math.Max(area.Top,Math.Min(y,area.Bottom-Height)));
-            using(var path=Round(0,0,390,HeightUnits,22)) Region=new Region(path);
+            using(var path=Round(0,0,390,HeightUnits,22)) Region=Appearance.Apply(this,!light)?null:new Region(path);
             Invalidate();
         }
 
@@ -137,7 +137,13 @@ sealed partial class Dock
             int x=(int)(e.X/dock.scale),y=(int)(e.Y/dock.scale);
             if(y<62) {
                 if(x>=332) { Hide(); dock.Edit(); }
-                else if(x>=286) { light=!light; Invalidate(); }
+                else if(x>=286) {
+                    light=!light; dock.prefs.Light=light;
+                    try {dock.Save();} catch(System.IO.IOException) {}
+                    Appearance.Apply(this,!light);
+                    Invalidate();
+                }
+                else if(x>=244) { Hide(); dock.Edit(1); }
                 else if(row>=0) SelectRow(-1);
             }
             else if(y>=68 && y<146 && x>=18 && x<372) {
@@ -186,6 +192,7 @@ sealed partial class Dock
         }
         void Badge(Graphics g,Market m,int y)
         {
+            if(dock.prefs.Logos && Appearance.Logo(g,m.Code,new Rectangle(U(23),U(y),U(34),U(34)))) return;
             var color=m.Label=="BTC"?Color.FromArgb(250,150,23):m.Code=="NVDA"?Color.FromArgb(95,156,25):
                 m.Code=="IBIT"?Color.FromArgb(51,98,191):Color.FromArgb(111,94,196);
             Box(g,23,y,34,34,17,color);
@@ -203,6 +210,14 @@ sealed partial class Dock
             T(g,"自选 "+dock.items.Length,62,31,60,12,subtle);
             T(g,active.Count(m=>m.Last.Change>0)+" 涨",112,31,52,12,positive,true);
             T(g,active.Count(m=>m.Last.Change<0)+" 跌",153,31,52,12,negative,true);
+            Box(g,248,15,35,35,17,surface);
+            using(var pen=new Pen(fg,Math.Max(1.5f,dock.scale))){
+                for(int j=0;j<3;j++){
+                    int center=j==1?269:262;
+                    g.DrawLine(pen,U(257),U(27+5*j),U(274),U(27+5*j));
+                    g.DrawEllipse(pen,U(center-2),U(25+5*j),U(4),U(4));
+                }
+            }
             Box(g,292,15,35,35,17,surface); Box(g,336,15,35,35,17,surface);
             T(g,light?"暗":"亮",292,21,35,13,fg,true,2); T(g,"+",336,15,35,24,fg,false,2);
             Box(g,13,63,364,87,18,C(0x272727,0xdedbd4));
@@ -229,7 +244,7 @@ sealed partial class Dock
             if(my>=y && my<y+Step) Box(g,12,y,366,Step,14,surface);
             Badge(g,m,y+14);
             T(g,m.Label,68,y+4,87,15,fg,true);
-            string name=Names.TryGetValue(m.Code,out var friendly)?friendly:m.Code;
+            string name=Names.TryGetValue(m.Code,out var friendly)?friendly:!string.IsNullOrEmpty(m.Info?.Name)?m.Info.Name:m.Code;
             T(g,name,68,y+28,125,12,subtle);
             if(q==null) { T(g,m.Failed?"暂无报价":"读取中",253,y+15,112,13,subtle,false,1); return; }
             var color=m.Failed||q.Old?subtle:tint(q.Change);

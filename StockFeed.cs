@@ -12,7 +12,8 @@ sealed partial class Market
 {
     static readonly HashSet<string> Nasdaq=new HashSet<string>{
         "IBIT","NVDA","TSLA","AMD","AAPL","MSFT","AMZN","GOOGL","GOOG","META","QQQ","COIN","MSTR","AVGO","NFLX","INTC","PLTR","MU","SNDK"};
-    string Symbol => Nasdaq.Contains(Code) ? "NASDAQ:"+Code :
+    string Symbol => (Info.Exchange=="NYSE"||Info.Exchange=="NASDAQ"||Info.Exchange=="AMEX") ? Info.Exchange+":"+Code :
+        Nasdaq.Contains(Code) ? "NASDAQ:"+Code :
         Code=="SPY" || Code=="VOO" ? "AMEX:"+Code : null;
     public int Received;
     public string FeedState="waiting";
@@ -32,11 +33,9 @@ sealed partial class Market
         if(candidate.Price<=0 || utc>DateTime.UtcNow.AddMinutes(1)) return;
         Received++;
 
-        if(Last==null || utc>=Last.Utc || (Last!=tv && !candidate.Delayed && DateTime.UtcNow-utc<TimeSpan.FromSeconds(10) && Last.Session==session)) {
-            tv=candidate;
-            Last=tv;
-            Failed=false;
-        }
+        if(tv==null || utc>=tv.Utc) tv=candidate;
+        Choose();
+        if(Last==tv) Failed=false;
     }
 
     public static async Task Stocks(Market[] items,CancellationToken cancel)

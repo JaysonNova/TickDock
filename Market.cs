@@ -31,7 +31,23 @@ sealed partial class Market
     public string Label => Crypto ? Code.Substring(0, Code.Length - 4) : Code;
     public Quote Last;
     public string Source => Crypto ? (Streaming?"Binance WS":"Binance REST") : (Last==tv?"TradingView":"腾讯证券");
-    Quote tv;
+    Quote tv, tencent;
+    public Listing Info;
+    public Priority PrioritySource;
+    internal static Quote Preferred(Quote tvPrice, Quote txPrice, Priority first)
+    {
+        var preferred=first==Priority.TradingView?tvPrice:txPrice;
+        var backup=first==Priority.TradingView?txPrice:tvPrice;
+        if(preferred==null) return backup;
+        if(backup==null) return preferred;
+        var gap=backup.Utc-preferred.Utc;
+        if(gap.TotalSeconds>30 || (gap.TotalSeconds>0 && preferred.Session!=backup.Session)) return backup;
+        return preferred;
+    }
+    void Choose()
+    {
+        Last=Preferred(tv,tencent,PrioritySource);
+    }
     public bool Failed, Streaming;
     public List<KeyValuePair<string,double>> Days = new List<KeyValuePair<string,double>>();
     string qualified;
@@ -42,6 +58,7 @@ sealed partial class Market
     public Market(string symbol)
     {
         Code = symbol;
+        Info=Catalog.Find(Code);
         Crypto = Code.EndsWith("USDT", StringComparison.Ordinal);
     }
 
@@ -80,7 +97,8 @@ sealed partial class Market
         var q = (object[])((Map)item["qt"])[key];
         item.TryGetValue("pandata", out object pan);
         var next = Stock(Num(q[3]), Num(q[32]), (string)q[30], pan as Map, (string)q[0] == "delay");
-        if (Last == null || (next.Utc > Last.Utc && !(Last == tv && !tv.Delayed && DateTime.UtcNow-tv.Utc < TimeSpan.FromSeconds(10) && tv.Session==next.Session))) Last = next;
+        if(tencent==null || next.Utc>=tencent.Utc) tencent=next;
+        Choose();
         string full = (string)q[2];
         if (full.StartsWith(Code + ".", StringComparison.Ordinal) && System.Text.RegularExpressions.Regex.IsMatch(full, "^[A-Z0-9.]+$"))
             qualified = full;

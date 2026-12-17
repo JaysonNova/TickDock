@@ -20,14 +20,19 @@ sealed partial class Dock
                 app.Shown += async (s,e) =>
                 {
                     app.Begin();
+                    var lookup=Catalog.Search("NVDA",System.Threading.CancellationToken.None);
                     app.board=new Board(app);
                     app.board.Open();
                     await System.Threading.Tasks.Task.Delay(22000);
+                    try { Console.WriteLine("results="+(await lookup).Length); } catch(Exception) {}
+                    File.WriteAllText("lookup.txt",lookup.Status==System.Threading.Tasks.TaskStatus.RanToCompletion ?
+                        "NVDA search: "+lookup.Result.Length : "search unavailable");
+                    app.board.Sample(false,-1,"brands.png");
                     app.board.SelectRow(1);
                     app.board.Hide();
                     File.WriteAllLines("check.txt", app.items.Select(m => m.Code + " " +
                         (m.Last == null ? "unavailable" : m.Last.Session + " " + m.Last.PriceText) +
-                        " source=" + m.Source + " stream=" + m.Streaming + " feed=" + m.FeedState + " events=" + m.Received + " minutes=" + m.Minutes.Count + " bars=" + m.Days.Count + " " + m.Error));
+                        " logo=" + (Catalog.Picture(m.Code)!=null) + " source=" + m.Source + " stream=" + m.Streaming + " feed=" + m.FeedState + " events=" + m.Received + " minutes=" + m.Minutes.Count + " bars=" + m.Days.Count + " " + m.Error));
                     app.Close();
                 };
                 Application.Run(app);
@@ -55,6 +60,13 @@ sealed partial class Dock
     static void Test()
     {
         Check(Parse("btc,IBIT nvda BTCUSDT").Length==3 && Parse("x/?")==null,"symbols");
+        Check(Catalog.Match("英伟达").Single().Code=="NVDA","Chinese search");
+        Check(Catalog.ParseResults(@"{""symbols"":[{""symbol"":""IBM"",""prefix"":""NYSE"",""logoid"":""ibm""}]}").Single().Logo=="ibm","symbol lookup");
+        var a=new Quote{Utc=DateTime.UtcNow,Session="盘中"};
+        var b=new Quote{Utc=a.Utc.AddSeconds(5),Session="盘中"};
+        Check(Market.Preferred(a,b,Priority.TradingView)==a && Market.Preferred(a,b,Priority.Tencent)==b,"preferred source");
+        b.Utc=a.Utc.AddSeconds(31);
+        Check(Market.Preferred(a,b,Priority.TradingView)==b && Market.Preferred(a,null,Priority.Tencent)==a,"fallback");
         var q = new string[33];
         q[0]="delay"; q[2]="IBIT.OQ"; q[3]="43"; q[30]="2026-07-14 16:00:00"; q[32]="-1";
         var pan = new Dictionary<string,object> {{"last","44.75"},{"pct","4.07"},{"time","2026-07-15 08:55:00"}};
@@ -82,6 +94,14 @@ sealed partial class Dock
         Check(feed.Last.Price==132.5 && feed.Source=="TradingView","out of order quote");
         using (var f=new Dock(true))
         {
+            using(var form=new Preferences(f,0)){Check(form.Controls.Count>=3,"settings");}
+            f.prefs.Layout=Strip.Cycle;
+            f.prefs.Interval=2;
+            f.Rotate(true); f.Rotate(true);
+            Check(f.current==0,"pause");
+            f.Rotate(false);f.Rotate(false);
+            Check(f.current==1 && f.VisibleCount==1,"rotation");
+            f.prefs.Layout=Strip.Side;
             f.items[0]=btc;
             f.items[1]=m;
             f.items[2].Last=new Quote { Price=136.52,Change=-0.83,Session="盘前",Delayed=true };
@@ -99,6 +119,12 @@ sealed partial class Dock
             {
                 using(var g = Graphics.FromImage(bitmap)) f.Render(g);
                 bitmap.Save("preview.png",System.Drawing.Imaging.ImageFormat.Png);
+            }
+            f.prefs.Layout=Strip.Stack;
+            f.Arrange(true);
+            using(var bitmap=new Bitmap(f.Width,f.Height)){
+                using(var g=Graphics.FromImage(bitmap)) f.Render(g);
+                bitmap.Save("stack.png",System.Drawing.Imaging.ImageFormat.Png);
             }
         }
     }

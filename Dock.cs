@@ -26,10 +26,10 @@ sealed partial class Dock : Form
     bool dragging, moved;
     readonly bool demo;
     int U(int n) => (int)Math.Round(n * scale);
-    int H => U(38);
-    int W => U(232);
+    int H => U(prefs.Layout==Strip.Stack?49:38);
+    int W => U((prefs.Layout==Strip.Stack?134:232)+(prefs.Logos?25:0));
 
-    int Columns => Math.Max(1, Math.Min(items.Length, (Screen.FromControl(this).WorkingArea.Width - U(12)) / W));
+    int Columns => Math.Max(1, Math.Min(VisibleCount, (Screen.FromControl(this).WorkingArea.Width - U(12)) / W));
     int rows, cols;
 
     public Dock(bool testing)
@@ -46,12 +46,13 @@ sealed partial class Dock : Form
         StartPosition = FormStartPosition.Manual;
         var menu = new ContextMenuStrip();
         menu.Items.Add("显示 / 隐藏", null, (s,e) => Toggle());
-        menu.Items.Add("编辑自选…", null, (s,e) => Edit());
+        menu.Items.Add("搜索与编辑自选…", null, (s,e) => Edit());
         menu.Items.Add("立即刷新", null, (s,e) => UpdateAll());
         menu.Items.Add("回到任务栏上方", null, (s,e) => { Show(); Arrange(true); });
         menu.Items.Add("始终置顶", null, (s,e) => TopMost = !TopMost);
         menu.Opening += (s,e) => ((ToolStripMenuItem)menu.Items[4]).Checked = TopMost;
         menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("行情条与数据源…", null, (s,e)=>Edit(1));
         menu.Items.Add("退出 TickDock", null, (s,e) => Close());
         ContextMenuStrip = menu;
         tray = new NotifyIcon { Icon = Icon, Text = "TickDock · 双击显示或隐藏", ContextMenuStrip = menu, Visible = !demo };
@@ -59,8 +60,10 @@ sealed partial class Dock : Form
         string initial = Defaults;
         try { if (!demo && File.Exists(Config)) initial = File.ReadAllText(Config); } catch (IOException) {}
         items = Parse(initial) ?? Parse(Defaults);
+        prefs=demo?new Options():Options.Read(OptionsPath);
+        Configure();
         Arrange(true);
-        tick.Tick += (s,e) => { if (++seconds % 15 == 0) UpdateAll(); if (Visible) Invalidate(); board?.Invalidate(); };
+        tick.Tick += (s,e) => { Rotate(Bounds.Contains(Cursor.Position)); if (++seconds % 15 == 0) UpdateAll(); if (Visible) Invalidate(); board?.Invalidate(); };
         Shown += (s,e) => { if (!demo) { Begin(); tick.Start(); } };
         FormClosed += (s,e) => { tick.Stop(); stop?.Cancel(); tray.Dispose(); };
     }
@@ -76,6 +79,8 @@ sealed partial class Dock : Form
     void Begin()
     {
         stop?.Cancel();
+        stop?.Dispose();
+        if(prefs.Logos) foreach(var m in items) _=Catalog.Load(m.Info);
         stop = new CancellationTokenSource();
         _ = Market.Stocks(items,stop.Token);
         foreach (var item in items) if (item.Crypto) _ = item.Stream(stop.Token);
@@ -91,41 +96,12 @@ sealed partial class Dock : Form
 
     void Toggle() { if (Visible) { board?.Hide(); Hide(); } else { Show(); Activate(); } }
 
-    void Edit()
-    {
-        using (var f = new Form { Text="TickDock  ·  自选行情", FormBorderStyle=FormBorderStyle.FixedDialog,
-            MaximizeBox=false, MinimizeBox=false, StartPosition=FormStartPosition.CenterScreen, TopMost=true,
-            ClientSize=new Size(U(420),U(164)), Font=new Font("Microsoft YaHei UI",9) })
-        {
-            var box = new TextBox { Text=string.Join(" ",items.Select(x=>x.Code)), Bounds=new Rectangle(U(18),U(68),U(384),U(26)) };
-            var ok = new Button { Text="保存", Bounds=new Rectangle(U(312),U(112),U(90),U(32)), DialogResult=DialogResult.OK };
-            var reset = new Button { Text="恢复默认", Bounds=new Rectangle(U(18),U(112),U(102),U(32)) };
-            reset.Click += (s,e) => box.Text = Defaults;
-            f.Controls.AddRange(new Control[] { new Label { Text="输入 1–6 个代码，用空格分隔。\n美股或 ETF 用 NVDA、IBIT，币种用 BTCUSDT。",
-                Bounds=new Rectangle(U(18),U(14),U(384),U(52)) }, box, ok, reset });
-            f.AcceptButton = ok;
-            while (f.ShowDialog() == DialogResult.OK)
-            {
-                var next = Parse(box.Text);
-                if (next == null) { MessageBox.Show("请检查代码格式和数量。"); continue; }
-                try { Directory.CreateDirectory(Path.GetDirectoryName(Config)); File.WriteAllText(Config,box.Text); }
-                catch (Exception) { MessageBox.Show("无法写入配置，这次修改只在当前运行期间生效。"); }
-                items = next;
-                board?.Hide();
-                Arrange(true);
-                Show();
-                Begin();
-                break;
-            }
-        }
-    }
-
     void Arrange(bool reset)
     {
         int bottom = Bottom;
         var area = reset ? Screen.PrimaryScreen.WorkingArea : Screen.FromControl(this).WorkingArea;
-        cols = reset ? Math.Max(1,Math.Min(items.Length,(area.Width-U(12))/W)) : Columns;
-        rows = (items.Length+cols-1)/cols;
+        cols = reset ? Math.Max(1,Math.Min(VisibleCount,(area.Width-U(12))/W)) : Columns;
+        rows = (VisibleCount+cols-1)/cols;
         ClientSize = new Size(cols * W, H*rows);
         Location = reset ? new Point(area.Right-Width-U(10),area.Bottom-Height-U(6)) :
             new Point(Math.Max(area.Left,Math.Min(Left,area.Right-Width)),Math.Max(area.Top,Math.Min(bottom,area.Bottom)-Height));
@@ -135,7 +111,7 @@ sealed partial class Dock : Form
             shape.AddArc(0,0,d,d,180,90); shape.AddArc(Width-d,0,d,d,270,90);
             shape.AddArc(Width-d,Height-d,d,d,0,90); shape.AddArc(0,Height-d,d,d,90,90);
             shape.CloseFigure();
-            Region = new Region(shape);
+            Region = Appearance.Apply(this,true,true) ? null : new Region(shape);
         }
 
         Invalidate();
@@ -185,12 +161,28 @@ sealed partial class Dock : Form
         g.SmoothingMode = SmoothingMode.AntiAlias;
         using (var line = new Pen(Line))
         {
-            for (int i=0; i<items.Length; i++)
+            for (int i=0; i<VisibleCount; i++)
             {
-                var m = items[i]; var q = m.Last;
+                var m = items[prefs.Layout==Strip.Cycle?current:i]; var q = m.Last;
                 int x = i%cols*W, y = i/cols*H;
                 if (i%cols!=0) g.DrawLine(line,x,y+U(9),x,y+H-U(9));
                 var color = q==null || m.Failed || q.Old ? Fade : q.Change>=0 ? Green : Red;
+                if(prefs.Logos){
+                    var rect=new Rectangle(x+U(9),y+(H-U(21))/2,U(21),U(21));
+                    if(!Appearance.Logo(g,m.Code,rect)){
+                        g.FillEllipse(Brushes.SlateGray,rect);
+                        LabelAt(g,m.Label.Substring(0,1),rect.X+U(6),rect.Y,U(14),11,Color.White,true);
+                    }
+                    x+=U(25);
+                }
+                if(prefs.Layout==Strip.Stack) {
+                    LabelAt(g,q?.PriceText??(m.Failed?"无报价":"…"),x+U(10),y+U(1),U(84),14,Color.White,true);
+                    string status=m.Failed?"断线":q==null?"":q.Old?"旧价":q.Session;
+                    LabelAt(g,status,x+U(92),y+U(3),U(32),11,q?.Delayed==true||m.Failed||q?.Old==true?Gold:Fade,false,true);
+                    LabelAt(g,m.Label,x+U(10),y+U(23),U(55),12,Fade);
+                    LabelAt(g,q?.Percent??"",x+U(65),y+U(23),U(59),12,color,true,true);
+                    continue;
+                }
                 LabelAt(g,m.Label,x+U(11),y+U(7),U(47),13,m.Crypto?Gold:Color.White,true);
                 if (q == null)
                 {
