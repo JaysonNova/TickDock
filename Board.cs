@@ -33,12 +33,20 @@ sealed partial class Dock
         Color positive => C(0x49dc9f,0x008457);
         Color negative => C(0xff796c,0xd4393b);
         Color tint(double n) => n>=0 ? positive : negative;
-        const int ListY=190;
-        const int Step=62;
-        int HeightUnits => row<0 ? ListY+Step*dock.items.Length+14 : 536;
+        bool Rates=>dock.prefs.Converter;
+        int ListY=>Rates?190:62;
+        int Offset=>!Rates && row>=0?96:0;
+        Point? trayAnchor;
+        DateTime dismissed;
+        Point lastClick;
+
+        public bool JustDismissed(Point cursor) => (DateTime.UtcNow-dismissed).TotalMilliseconds<400 &&
+            Math.Abs(cursor.X-lastClick.X)<6 && Math.Abs(cursor.Y-lastClick.Y)<6;
+        int Step=>Rates?57:54;
+        int HeightUnits => row<0 ? ListY+Step*dock.items.Length+14 : 536-Offset;
         static readonly Dictionary<string,string> Names = new Dictionary<string,string> {
             {"BTCUSDT","Bitcoin"},{"ETHUSDT","Ethereum"},{"IBIT","iShares Bitcoin Trust"},
-            {"NVDA","NVIDIA"},{"TSLA","Tesla"},{"AAPL","Apple"},{"SPY","S&P 500 ETF"},
+            {"NVDA","英伟达"},{"MU","美光科技"},{"SNDK","闪迪"},{"TSLA","Tesla"},{"AAPL","Apple"},{"SPY","S&P 500 ETF"},
             {"MSFT","Microsoft"},{"AMD","AMD"},{"GOOGL","Alphabet"},{"QQQ","Invesco QQQ"} };
 
         public Board(Dock owner)
@@ -66,29 +74,36 @@ sealed partial class Dock
                 }
                 if(e.KeyCode==Keys.Enter && input.Visible) { CommitValue(); e.SuppressKeyPress=true; }
             };
-            Deactivate+=(s,e)=>Hide();
+            Deactivate+=(s,e)=>{
+                lastClick=Cursor.Position;
+                dismissed=DateTime.UtcNow;
+                Hide();
+            };
             MouseLeave+=(s,e)=>{mx=my=-1; Invalidate();};
         }
 
-        public void Open()
+        public void Open(Point? anchor=null)
         {
-            TopMost=dock.TopMost;
+            trayAnchor=anchor;
+            TopMost=anchor.HasValue||dock.TopMost;
             SelectRow(-1);
-            Show(dock);
+            if(dock.Visible) Show(dock); else {Owner=null; Show();}
             Activate();
             foreach(var asset in dock.items) _=asset.Intraday();
-            FetchRates();
+            if(Rates) FetchRates();
         }
 
         public void SelectRow(int index)
         {
             row=index;
             mx=my=-1;
-            var area=Screen.FromControl(dock).WorkingArea;
+            var area=(trayAnchor.HasValue?Screen.FromPoint(trayAnchor.Value):Screen.FromControl(dock)).WorkingArea;
             ClientSize=new Size(U(390), U(HeightUnits));
-            int y=dock.Top-Height-U(7);
-            if(y<area.Top && dock.Bottom+Height+U(7)<=area.Bottom) y=dock.Bottom+U(7);
-            Location=new Point(Math.Max(area.Left,Math.Min(dock.Right,area.Right)-Width),
+            var origin=trayAnchor??new Point(dock.Right,dock.Top);
+            int y=origin.Y-Height-U(7);
+            if(y<area.Top) y=(trayAnchor?.Y??dock.Bottom)+U(7);
+            int x=trayAnchor.HasValue?origin.X-Width/2:origin.X-Width;
+            Location=new Point(Math.Max(area.Left,Math.Min(x,area.Right-Width)),
                 Math.Max(area.Top,Math.Min(y,area.Bottom-Height)));
             using(var path=Round(0,0,390,HeightUnits,22)) Region=Appearance.Apply(this,!light)?null:new Region(path);
             Invalidate();
@@ -124,7 +139,7 @@ sealed partial class Dock
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
-            mx=(int)(e.X/dock.scale); my=(int)(e.Y/dock.scale);
+            mx=(int)(e.X/dock.scale); my=(int)(e.Y/dock.scale)+Offset;
             Cursor=row>=0 && my>=285 && my<435 ? Cursors.Cross : Cursors.Hand;
             Invalidate();
         }
@@ -146,7 +161,7 @@ sealed partial class Dock
                 else if(x>=244) { Hide(); dock.Edit(1); }
                 else if(row>=0) SelectRow(-1);
             }
-            else if(y>=68 && y<146 && x>=18 && x<372) {
+            else if(Rates && y>=68 && y<146 && x>=18 && x<372) {
                 currency=(x-18)/118;
                 if(rates[currency]<=0) {FetchRates(); return;}
                 input.Bounds=new Rectangle(U(28+currency*118),U(105),U(92),U(26));
@@ -155,8 +170,8 @@ sealed partial class Dock
                 input.Show(); input.Focus(); input.SelectAll(); Invalidate();
             }
             else if(row<0 && y>=ListY && y<ListY+dock.items.Length*Step) SelectRow((y-ListY)/Step);
-            else if(row>=0 && y>=246 && y<282 && x>=24 && x<366) {period=(x-24)*5/342; Invalidate();}
-            else if(row>=0 && y>=150 && y<244) SelectRow(-1);
+            else if(row>=0 && y+Offset>=246 && y+Offset<282 && x>=24 && x<366) {period=(x-24)*5/342; Invalidate();}
+            else if(row>=0 && y+Offset>=150 && y+Offset<244) SelectRow(-1);
         }
 
         GraphicsPath Round(int x,int y,int w,int h,int r)
@@ -204,7 +219,7 @@ sealed partial class Dock
             g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
             using(var b=new LinearGradientBrush(ClientRectangle,C(0x3e3931,0xe8e2d6),C(0x19191b,0xf6f5f2),65f))
                 g.FillRectangle(b,ClientRectangle);
-            g.DrawIcon(dock.Icon,new Rectangle(U(19),U(17),U(32),U(32)));
+            g.DrawIcon(dock.cat,new Rectangle(U(19),U(17),U(32),U(32)));
             T(g,"TickDock",62,7,170,16,fg,true);
             var active=dock.items.Where(m=>m.Last!=null && !m.Last.Old && !m.Failed).ToArray();
             T(g,"自选 "+dock.items.Length,62,31,60,12,subtle);
@@ -220,21 +235,28 @@ sealed partial class Dock
             }
             Box(g,292,15,35,35,17,surface); Box(g,336,15,35,35,17,surface);
             T(g,light?"暗":"亮",292,21,35,13,fg,true,2); T(g,"+",336,15,35,24,fg,false,2);
-            Box(g,13,63,364,87,18,C(0x272727,0xdedbd4));
-            for(int i=0;i<3;i++) {
-                int x=19+i*118;
-                Box(g,x,69,114,75,14,surface,currency==i);
-                Box(g,x+10,80,18,18,9,new[]{Color.SteelBlue,Color.IndianRed,Color.DarkOrange}[i]);
-                T(g,signs[i],x+10,79,18,11,Color.White,true,2);
-                T(g,units[i],x+34,77,60,12,subtle,true);
-                double value=dollars*rates[i];
-                T(g,rates[i]==0?"—":value.ToString(i==1?"N0":"N2"),x+4,101,100,value>99999?14:19,fg,false,1);
+            if(Rates) {
+                Box(g,13,63,364,87,18,C(0x272727,0xdedbd4));
+                for(int i=0;i<3;i++) {
+                    int x=19+i*118;
+                    Box(g,x,69,114,75,14,surface,currency==i);
+                    Box(g,x+10,80,18,18,9,new[]{Color.SteelBlue,Color.IndianRed,Color.DarkOrange}[i]);
+                    T(g,signs[i],x+10,79,18,11,Color.White,true,2);
+                    T(g,units[i],x+34,77,60,12,subtle,true);
+                    double value=dollars*rates[i];
+                    T(g,rates[i]==0?"—":value.ToString(i==1?"N0":"N2"),x+4,101,100,value>99999?14:19,fg,false,1);
+                }
             }
             if(row<0) {
-                T(g,rates[1]>0?"1 USD = "+rates[1].ToString("0.00")+" JPY":pending?"正在读取参考汇率":"汇率不可用",23,153,170,12,subtle);
-                T(g,fxDate,198,153,166,12,subtle,false,1);
+                if(Rates) T(g,rates[1]>0?"1 USD = "+rates[1].ToString("0.00")+" JPY":pending?"正在读取参考汇率":"汇率不可用",23,153,170,12,subtle);
+                if(Rates) T(g,fxDate,198,153,166,12,subtle,false,1);
                 for(int i=0;i<dock.items.Length;i++) DrawItem(g,i);
-            } else Detail(g,dock.items[row]);
+            } else {
+                var state=g.Save();
+                g.TranslateTransform(0,-U(Offset));
+                Detail(g,dock.items[row]);
+                g.Restore(state);
+            }
         }
 
         void DrawItem(Graphics g,int i)
@@ -242,7 +264,7 @@ sealed partial class Dock
             var m=dock.items[i]; var q=m.Last;
             int y=ListY+i*Step;
             if(my>=y && my<y+Step) Box(g,12,y,366,Step,14,surface);
-            Badge(g,m,y+14);
+            Badge(g,m,y+(Step-34)/2);
             T(g,m.Label,68,y+4,87,15,fg,true);
             string name=Names.TryGetValue(m.Code,out var friendly)?friendly:!string.IsNullOrEmpty(m.Info?.Name)?m.Info.Name:m.Code;
             T(g,name,68,y+28,125,12,subtle);

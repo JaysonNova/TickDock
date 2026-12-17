@@ -14,7 +14,8 @@ sealed class Options
     public Strip Layout;
     public Priority First;
     public int Interval=5;
-    public bool Logos=true, Mirror=true, Pause=true, Light;
+    public bool Logos=true, Mirror=true, Pause=true, Light=true;
+    public bool TrayOnly=true, Converter;
     public Listing[] Assets=new Listing[0];
     public static Options Read(string path)
     {
@@ -64,7 +65,7 @@ sealed partial class Dock
             items=prefs.Assets.Select(x=>new Market(x.Code)).ToArray();
             Configure();
             try { Save(); } catch(Exception){MessageBox.Show("无法写入设置，本次修改仅在当前运行期间有效。");}
-            Arrange(true); Show(); Begin();
+            Arrange(true); Visible=!prefs.TrayOnly; Begin();
         }
     }
 
@@ -75,6 +76,7 @@ sealed partial class Dock
         readonly Label hint=new Label();
         readonly ComboBox style=new ComboBox(), first=new ComboBox();
         readonly NumericUpDown interval=new NumericUpDown { Minimum=2,Maximum=60 };
+        readonly CheckBox trayOnly=new CheckBox(),converter=new CheckBox();
         readonly CheckBox mirror=new CheckBox(),logos=new CheckBox(),pause=new CheckBox();
         readonly Dock dock;
         CancellationTokenSource search;
@@ -110,7 +112,7 @@ sealed partial class Dock
             results.IntegralHeight=watch.IntegralHeight=false;
             results.HorizontalScrollbar=watch.HorizontalScrollbar=true;
             Place(find,results,16,74,465,115);
-            Place(find,new Label(),16,203,460,23,"我的自选  ·  最多 6 个，按下方顺序显示");
+            Place(find,new Label(),16,203,460,23,"我的自选  ·  最多 8 个，按下方顺序显示");
             Place(find,watch,16,231,371,139);
             foreach(var m in d.items)watch.Items.Add(m.Info);
             watch.SelectedIndex=0;
@@ -139,10 +141,19 @@ sealed partial class Dock
             Place(display,new Label(),22,177,154,24,"美股报价优先级");
             first.Items.AddRange(new[]{"TradingView  →  腾讯证券","腾讯证券  →  TradingView"});
             Place(display,first,184,172,281,30);
-            Place(display,new Label(),22,225,445,134,
+            Place(display,new Label(),22,212,445,100,
                 "首选来源缺少报价或落后超过 30 秒时，自动使用更新的报价。若仅有一个来源可用，则使用该来源。\n\n美股图表使用腾讯证券，加密货币使用 Binance。\n优先级只影响美股和 ETF 的当前报价。");
+            Place(display,trayOnly,22,311,455,29,"仅显示托盘小猫，单击打开自选（隐藏行情条）");
+            Place(display,converter,22,346,455,29,"在自选面板显示汇率换算");
             var opt=d.prefs;
-            style.SelectedIndexChanged+=(s,e)=>interval.Enabled=pause.Enabled=style.SelectedIndex==1;
+            void UpdateLayout(){
+                style.Enabled=!trayOnly.Checked;
+                interval.Enabled=pause.Enabled=style.Enabled && style.SelectedIndex==1;
+            }
+            style.SelectedIndexChanged+=(s,e)=>UpdateLayout();
+            trayOnly.CheckedChanged+=(s,e)=>UpdateLayout();
+            trayOnly.Checked=opt.TrayOnly;
+            converter.Checked=opt.Converter;
             style.SelectedIndex=(int)opt.Layout;first.SelectedIndex=(int)opt.First;
             logos.Checked=opt.Logos;mirror.Checked=opt.Mirror;mirror.Enabled=logos.Checked;pause.Checked=opt.Pause;interval.Value=opt.Interval;
             var cancel=Place(this,new Button(),316,444,94,34,"取消");
@@ -152,7 +163,7 @@ sealed partial class Dock
                 if(watch.Items.Count==0){tabs.SelectedIndex=0;hint.Text="请至少添加一个标的。";return;}
                 Result=new Options{Layout=(Strip)style.SelectedIndex,Interval=(int)interval.Value,
                     First=(Priority)first.SelectedIndex,Logos=logos.Checked,Mirror=mirror.Checked,Pause=pause.Checked,
-                    Light=opt.Light,Assets=watch.Items.Cast<Listing>().ToArray()};
+                    Light=opt.Light,TrayOnly=trayOnly.Checked,Converter=converter.Checked,Assets=watch.Items.Cast<Listing>().ToArray()};
                 DialogResult=DialogResult.OK;
             };
             tabs.SelectedIndex=page;
@@ -175,7 +186,7 @@ sealed partial class Dock
             var a=results.SelectedItem as Listing;
             if(a==null)return;
             if(watch.Items.Cast<Listing>().Any(x=>x.Code==a.Code)){hint.Text="此标的已在自选中。";return;}
-            if(watch.Items.Count>=6){hint.Text="已选满 6 个，请先移除一个。";return;}
+            if(watch.Items.Count>=8){hint.Text="已选满 8 个，请先移除一个。";return;}
             watch.SelectedIndex=watch.Items.Add(a);
         }
 

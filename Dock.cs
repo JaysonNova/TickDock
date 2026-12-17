@@ -18,6 +18,8 @@ sealed partial class Dock : Form
     Market[] items;
     readonly Timer tick = new Timer { Interval = 1000 };
     readonly NotifyIcon tray;
+    readonly Icon cat=Cat.Make(48);
+    readonly Icon trayCat=Cat.Make(SystemInformation.SmallIconSize.Width);
     readonly float scale;
     CancellationTokenSource stop;
     int seconds;
@@ -45,18 +47,23 @@ sealed partial class Dock : Form
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
         var menu = new ContextMenuStrip();
-        menu.Items.Add("显示 / 隐藏", null, (s,e) => Toggle());
+        var onlyCat=(ToolStripMenuItem)menu.Items.Add("仅显示托盘小猫", null, (s,e) => SetTrayOnly(!prefs.TrayOnly));
         menu.Items.Add("搜索与编辑自选…", null, (s,e) => Edit());
         menu.Items.Add("立即刷新", null, (s,e) => UpdateAll());
-        menu.Items.Add("回到任务栏上方", null, (s,e) => { Show(); Arrange(true); });
+        menu.Items.Add("回到任务栏上方", null, (s,e) => { SetTrayOnly(false); Arrange(true); });
         menu.Items.Add("始终置顶", null, (s,e) => TopMost = !TopMost);
-        menu.Opening += (s,e) => ((ToolStripMenuItem)menu.Items[4]).Checked = TopMost;
+        menu.Opening += (s,e) => {
+            onlyCat.Checked=prefs.TrayOnly;
+            ((ToolStripMenuItem)menu.Items[4]).Checked=TopMost;
+        };
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("行情条与数据源…", null, (s,e)=>Edit(1));
         menu.Items.Add("退出 TickDock", null, (s,e) => Close());
         ContextMenuStrip = menu;
-        tray = new NotifyIcon { Icon = Icon, Text = "TickDock · 双击显示或隐藏", ContextMenuStrip = menu, Visible = !demo };
-        tray.DoubleClick += (s,e) => Toggle();
+        tray = new NotifyIcon { Icon = trayCat, Text = "TickDock · 单击看自选，右键设置", ContextMenuStrip = menu, Visible = !demo };
+        tray.MouseClick += (s,e) => {
+            if(e.Button==MouseButtons.Left && Enabled) ToggleBoard(Cursor.Position);
+        };
         string initial = Defaults;
         try { if (!demo && File.Exists(Config)) initial = File.ReadAllText(Config); } catch (IOException) {}
         items = Parse(initial) ?? Parse(Defaults);
@@ -64,15 +71,15 @@ sealed partial class Dock : Form
         Configure();
         Arrange(true);
         tick.Tick += (s,e) => { Rotate(Bounds.Contains(Cursor.Position)); if (++seconds % 15 == 0) UpdateAll(); if (Visible) Invalidate(); board?.Invalidate(); };
-        Shown += (s,e) => { if (!demo) { Begin(); tick.Start(); } };
-        FormClosed += (s,e) => { tick.Stop(); stop?.Cancel(); tray.Dispose(); };
+
+        FormClosed += (s,e) => { tick.Stop(); stop?.Cancel(); tray.Dispose(); board?.Dispose(); trayCat.Dispose(); cat.Dispose(); };
     }
 
     internal static Market[] Parse(string input)
     {
         var symbols = Regex.Split(input.Trim().ToUpperInvariant(), @"[\s,，]+")
             .Select(x => x == "BTC" || x == "ETH" ? x+"USDT" : x).Distinct().ToArray();
-        if (symbols.Length > 6 || symbols.Any(x => !Regex.IsMatch(x, @"^[A-Z0-9][A-Z0-9.]{0,11}$") || x == "USDT")) return null;
+        if (symbols.Length > 8 || symbols.Any(x => !Regex.IsMatch(x, @"^[A-Z0-9][A-Z0-9.]{0,11}$") || x == "USDT")) return null;
         return symbols.Select(x => new Market(x)).ToArray();
     }
 
@@ -94,7 +101,34 @@ sealed partial class Dock : Form
         if (!IsDisposed) Invalidate();
     }
 
-    void Toggle() { if (Visible) { board?.Hide(); Hide(); } else { Show(); Activate(); } }
+    void SetTrayOnly(bool value)
+    {
+        board?.Hide();
+        prefs.TrayOnly=value;
+        Visible=!value;
+        try { Save(); } catch(Exception) { MessageBox.Show("无法保存显示设置。"); }
+    }
+
+    void ToggleBoard(Point? anchor)
+    {
+        if(board==null || board.IsDisposed) board=new Board(this);
+        if(board.Visible) board.Hide();
+        else if(!board.JustDismissed(Cursor.Position)) board.Open(anchor);
+    }
+
+    void RunDesktop()
+    {
+        // The notification icon and the quote timer live independently of the strip.
+        using(var context=new ApplicationContext()){
+            FormClosed+=(s,e)=>context.ExitThread();
+            BeginInvoke((Action)(()=>{
+                if(!prefs.TrayOnly) Show();
+                Begin();
+                tick.Start();
+            }));
+            Application.Run(context);
+        }
+    }
 
     void Arrange(bool reset)
     {
@@ -143,8 +177,7 @@ sealed partial class Dock : Form
         if (e.Button != MouseButtons.Left || !dragging) return;
         dragging = Capture = false;
         if (moved) { Arrange(false); return; }
-        if (board == null) board = new Board(this);
-        if (board.Visible) board.Hide(); else board.Open();
+        ToggleBoard(null);
     }
 
     void LabelAt(Graphics g,string text,int x,int y,int width,int size,Color color,bool bold=false,bool right=false)

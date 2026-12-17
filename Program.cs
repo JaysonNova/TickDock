@@ -27,6 +27,14 @@ sealed partial class Dock
                     try { Console.WriteLine("results="+(await lookup).Length); } catch(Exception) {}
                     File.WriteAllText("lookup.txt",lookup.Status==System.Threading.Tasks.TaskStatus.RanToCompletion ?
                         "NVDA search: "+lookup.Result.Length : "search unavailable");
+                    app.SetTrayOnly(true);
+                    app.ToggleBoard(Cursor.Position);
+                    Check(!app.Visible && app.board.Visible,"tray panel");
+                    app.board.Sample(true,-1,"cat-panel.png");
+                    app.board.SelectRow(1);
+                    Check(app.board.Height==app.U(440),"compact details");
+                    app.board.Hide();
+                    app.prefs.Converter=true;
                     app.board.Sample(false,-1,"brands.png");
                     app.board.Sample(true,1,"stock.png");
                     foreach(var mode in new[]{Strip.Side,Strip.Stack,Strip.Cycle}){
@@ -37,6 +45,7 @@ sealed partial class Dock
                             im.Save(mode.ToString()+".png",System.Drawing.Imaging.ImageFormat.Png);
                         }
                     }
+                    app.prefs.Converter=false;
                     using(var preferences=new Preferences(app,1)){
                         preferences.Show();
                         using(var im=new Bitmap(preferences.Width,preferences.Height)){
@@ -63,8 +72,8 @@ sealed partial class Dock
         }
         using (var single = new System.Threading.Mutex(true, @"Local\TickDock.UI", out var first))
         {
-            if (first) Application.Run(new Dock(false));
-            else MessageBox.Show("TickDock 已在运行。双击系统托盘图标可以显示或隐藏行情条。");
+            if (first) {using(var dock=new Dock(false)) dock.RunDesktop();}
+            else MessageBox.Show("TickDock 已在运行。单击系统托盘小猫即可打开自选。");
         }
         return 0;
     }
@@ -81,11 +90,14 @@ sealed partial class Dock
         Check(Catalog.ParseResults(@"{""symbols"":[{""symbol"":""IBM"",""prefix"":""NYSE"",""logoid"":""ibm""}]}").Single().Logo=="ibm","symbol lookup");
         var testPath=Path.GetTempFileName();
         try {
-            var opt=new Options {Layout=Strip.Stack, Interval=12, Mirror=false, First=Priority.Tencent,
+            File.WriteAllText(testPath,"{\"Layout\":2,\"Interval\":4}");
+            var migrated=Options.Read(testPath);
+            Check(migrated.TrayOnly && !migrated.Converter && migrated.Layout==Strip.Stack,"upgrade defaults");
+            var opt=new Options {TrayOnly=false, Converter=true, Layout=Strip.Stack, Interval=12, Mirror=false, First=Priority.Tencent,
                 Assets=new[]{Catalog.Find("IBIT")}};
             File.WriteAllText(testPath,new JavaScriptSerializer().Serialize(opt));
             var saved=Options.Read(testPath);
-            Check(saved.Layout==Strip.Stack && !saved.Mirror && saved.Interval==12 && saved.First==Priority.Tencent &&
+            Check(!saved.TrayOnly && saved.Converter && saved.Layout==Strip.Stack && !saved.Mirror && saved.Interval==12 && saved.First==Priority.Tencent &&
                 saved.Assets.Single().Code=="IBIT","settings persistence");
         } finally {File.Delete(testPath);}
         var a=new Quote{Utc=DateTime.UtcNow,Session="盘中"};
@@ -120,6 +132,7 @@ sealed partial class Dock
         Check(feed.Last.Price==132.5 && feed.Source=="TradingView","out of order quote");
         using (var f=new Dock(true))
         {
+            Check(Parse("BTC ETH NVDA IBIT MU AMD SNDK MSTR").Length==8,"eight symbols");
             using(var form=new Preferences(f,0)){Check(form.Controls.Count>=3,"settings");}
             f.prefs.Layout=Strip.Cycle;
             f.prefs.Interval=2;
