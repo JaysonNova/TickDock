@@ -116,15 +116,17 @@ sealed partial class Dock : Form
         else if(!board.JustDismissed(Cursor.Position)) board.Open(anchor);
     }
 
-    void RunDesktop()
+    void RunDesktop(Action ready=null)
     {
         // The notification icon and the quote timer live independently of the strip.
         using(var context=new ApplicationContext()){
             FormClosed+=(s,e)=>context.ExitThread();
+            var window=Handle;
             BeginInvoke((Action)(()=>{
                 if(!prefs.TrayOnly) Show();
                 Begin();
                 tick.Start();
+                ready?.Invoke();
             }));
             Application.Run(context);
         }

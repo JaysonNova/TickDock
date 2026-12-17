@@ -17,53 +17,59 @@ sealed partial class Dock
         {
             using (var app = new Dock(true))
             {
-                app.Shown += async (s,e) =>
+                int result=0;
+                app.RunDesktop(async () =>
                 {
-                    app.Begin();
-                    var lookup=Catalog.Search("NVDA",System.Threading.CancellationToken.None);
-                    app.board=new Board(app);
-                    app.board.Open();
-                    await System.Threading.Tasks.Task.Delay(22000);
-                    try { Console.WriteLine("results="+(await lookup).Length); } catch(Exception) {}
-                    File.WriteAllText("lookup.txt",lookup.Status==System.Threading.Tasks.TaskStatus.RanToCompletion ?
-                        "NVDA search: "+lookup.Result.Length : "search unavailable");
-                    app.SetTrayOnly(true);
-                    app.ToggleBoard(Cursor.Position);
-                    Check(!app.Visible && app.board.Visible,"tray panel");
-                    app.board.Sample(true,-1,"cat-panel.png");
-                    app.board.SelectRow(1);
-                    Check(app.board.Height==app.U(440),"compact details");
-                    app.board.Hide();
-                    app.prefs.Converter=true;
-                    app.board.Sample(false,-1,"brands.png");
-                    app.board.Sample(true,1,"stock.png");
-                    foreach(var mode in new[]{Strip.Side,Strip.Stack,Strip.Cycle}){
-                        app.prefs.Layout=mode;
-                        app.Arrange(true);
-                        using(var im=new Bitmap(app.Width,app.Height)){
-                            using(var gfx=Graphics.FromImage(im))app.Render(gfx);
-                            im.Save(mode.ToString()+".png",System.Drawing.Imaging.ImageFormat.Png);
+                    try {
+                        Check(!app.Visible && app.tick.Enabled,"tray startup");
+                        var lookup=Catalog.Search("NVDA",System.Threading.CancellationToken.None);
+                        app.ToggleBoard(Cursor.Position);
+                        Check(!app.Visible && app.board.Visible,"tray panel");
+                        await System.Threading.Tasks.Task.Delay(22000);
+                        try { Console.WriteLine("results="+(await lookup).Length); } catch(Exception) {}
+                        File.WriteAllText("lookup.txt",lookup.Status==System.Threading.Tasks.TaskStatus.RanToCompletion ?
+                            "NVDA search: "+lookup.Result.Length : "search unavailable");
+
+                        app.board.Sample(true,-1,"cat-panel.png");
+                        app.board.SelectRow(1);
+                        Check(app.board.Height==app.U(440),"compact details");
+                        app.board.Hide();
+                        app.SetTrayOnly(false);
+                        Check(app.Visible,"restore strip");
+                        app.SetTrayOnly(true);
+                        Check(!app.Visible,"hide strip");
+                        app.prefs.Converter=true;
+                        app.board.Sample(false,-1,"brands.png");
+                        app.board.Sample(true,1,"stock.png");
+                        foreach(var mode in new[]{Strip.Side,Strip.Stack,Strip.Cycle}){
+                            app.prefs.Layout=mode;
+                            app.Arrange(true);
+                            using(var im=new Bitmap(app.Width,app.Height)){
+                                using(var gfx=Graphics.FromImage(im))app.Render(gfx);
+                                im.Save(mode.ToString()+".png",System.Drawing.Imaging.ImageFormat.Png);
+                            }
                         }
-                    }
-                    app.prefs.Converter=false;
-                    using(var preferences=new Preferences(app,1)){
-                        preferences.Show();
-                        using(var im=new Bitmap(preferences.Width,preferences.Height)){
-                            preferences.DrawToBitmap(im,new Rectangle(Point.Empty,im.Size));
-                            im.Save("settings.png",System.Drawing.Imaging.ImageFormat.Png);
+                        app.prefs.Converter=false;
+                        using(var preferences=new Preferences(app,1)){
+                            preferences.Show();
+                            using(var im=new Bitmap(preferences.Width,preferences.Height)){
+                                preferences.DrawToBitmap(im,new Rectangle(Point.Empty,im.Size));
+                                im.Save("settings.png",System.Drawing.Imaging.ImageFormat.Png);
+                            }
+                            preferences.Close();
                         }
-                        preferences.Close();
-                    }
-                    app.board.SelectRow(1);
-                    app.board.Hide();
-                    File.WriteAllLines("check.txt", app.items.Select(m => m.Code + " " +
-                        (m.Last == null ? "unavailable" : m.Last.Session + " " + m.Last.PriceText) +
-                        " logo=" + (Catalog.Picture(m.Code)!=null) + " source=" + m.Source + " stream=" + m.Streaming + " feed=" + m.FeedState + " events=" + m.Received + " minutes=" + m.Minutes.Count + " bars=" + m.Days.Count + " " + m.Error));
-                    app.Close();
-                };
-                Application.Run(app);
+                        app.board.SelectRow(1);
+                        app.board.Hide();
+                        File.WriteAllLines("check.txt", app.items.Select(m => m.Code + " " +
+                            (m.Last == null ? "unavailable" : m.Last.Session + " " + m.Last.PriceText) +
+                            " logo=" + (Catalog.Picture(m.Code)!=null) + " source=" + m.Source + " stream=" + m.Streaming + " feed=" + m.FeedState + " events=" + m.Received + " minutes=" + m.Minutes.Count + " bars=" + m.Days.Count + " " + m.Error));
+                    } catch(Exception ex) {
+                        result=1;
+                        File.WriteAllText("error.txt",ex.ToString());
+                    } finally { app.Close(); }
+                });
+                return result;
             }
-            return 0;
         }
         if (args.Contains("--test"))
         {

@@ -23,7 +23,10 @@ jobs:
             throw "Test failed"
           }
           $p = Start-Process .\TickDock.exe -ArgumentList '--check' -Wait -PassThru
-          if ($p.ExitCode) { throw 'Startup failed' }
+          if ($p.ExitCode) {
+            Get-Content error.txt -ErrorAction SilentlyContinue
+            throw 'Startup failed'
+          }
           Get-Content check.txt
           Remove-Item check.txt
       - name: Build installer and verify install, startup and removal
