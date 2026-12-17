@@ -11,13 +11,19 @@
 
 <p><img src="list.png" width="46%" alt="深色自选列表与汇率换算" /> <img src="detail.png" width="46%" alt="浅色 IBIT 行情详情和价格曲线" /></p>
 
-*截图使用测试时的行情和示例汇率。界面与交互参考了 macOS 项目 [Koban](https://github.com/qzz0518/Koban)。TickDock 是独立的 Windows Forms 实现。*
+*截图使用测试时的行情和示例汇率。*
 
 | 轮播 · 可悬停暂停 | 双行 · 价格在上，代码和涨跌幅在下 |
 | --- | --- |
 | ![轮播](cycle.png) | ![双行布局](stack.png) |
 
 Windows 11 通过系统桌面窗口管理器（DWM）设置窗口圆角与边框，设置窗口请求系统背景效果。实际效果取决于系统版本和个性化设置。
+
+## 参考与致谢
+
+感谢 [qzz0518](https://github.com/qzz0518) 开源 [Koban（小判）](https://github.com/qzz0518/Koban)，一款采用 [MIT 许可证](https://github.com/qzz0518/Koban/blob/main/LICENSE) 的 macOS 菜单栏行情工具。
+
+TickDock 参考了 Koban 的行情轮播与双行布局、自选列表中的迷你走势图，以及在同一面板内换算多种货币的交互设计。TickDock 使用 C# 和 Windows Forms 独立开发，适配 Windows 任务栏和系统托盘。
 
 ## 安装和更新
 
