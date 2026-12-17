@@ -15,7 +15,7 @@ sealed class Options
     public Priority First;
     public int Interval=5;
     public bool Logos=true, Mirror=true, Pause=true, Light=true;
-    public bool TrayOnly=true, Converter;
+    public bool TrayOnly=true, Converter, Candles;
     public Listing[] Assets=new Listing[0];
     public static Options Read(string path)
     {
@@ -163,7 +163,7 @@ sealed partial class Dock
                 if(watch.Items.Count==0){tabs.SelectedIndex=0;hint.Text="请至少添加一个标的。";return;}
                 Result=new Options{Layout=(Strip)style.SelectedIndex,Interval=(int)interval.Value,
                     First=(Priority)first.SelectedIndex,Logos=logos.Checked,Mirror=mirror.Checked,Pause=pause.Checked,
-                    Light=opt.Light,TrayOnly=trayOnly.Checked,Converter=converter.Checked,Assets=watch.Items.Cast<Listing>().ToArray()};
+                    Light=opt.Light,Candles=opt.Candles,TrayOnly=trayOnly.Checked,Converter=converter.Checked,Assets=watch.Items.Cast<Listing>().ToArray()};
                 DialogResult=DialogResult.OK;
             };
             tabs.SelectedIndex=page;

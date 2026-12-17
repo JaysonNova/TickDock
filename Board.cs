@@ -10,7 +10,7 @@ using System.Collections.Generic;
 
 sealed partial class Dock
 {
-    sealed class Board : Form
+    sealed partial class Board : Form
     {
         readonly Dock dock;
         readonly TextBox input = new TextBox();
@@ -43,7 +43,7 @@ sealed partial class Dock
         public bool JustDismissed(Point cursor) => (DateTime.UtcNow-dismissed).TotalMilliseconds<400 &&
             Math.Abs(cursor.X-lastClick.X)<6 && Math.Abs(cursor.Y-lastClick.Y)<6;
         int Step=>Rates?57:54;
-        int HeightUnits => row<0 ? ListY+Step*dock.items.Length+14 : 536-Offset;
+        int HeightUnits => row<0 ? ListY+Step*dock.items.Length+14 : 573-Offset;
         static readonly Dictionary<string,string> Names = new Dictionary<string,string> {
             {"BTCUSDT","Bitcoin"},{"ETHUSDT","Ethereum"},{"IBIT","iShares Bitcoin Trust"},
             {"NVDA","英伟达"},{"MU","美光科技"},{"SNDK","闪迪"},{"TSLA","Tesla"},{"AAPL","Apple"},{"SPY","S&P 500 ETF"},
@@ -96,6 +96,7 @@ sealed partial class Dock
         public void SelectRow(int index)
         {
             row=index;
+            RefreshBars();
             mx=my=-1;
             var area=(trayAnchor.HasValue?Screen.FromPoint(trayAnchor.Value):Screen.FromControl(dock)).WorkingArea;
             ClientSize=new Size(U(390), U(HeightUnits));
@@ -140,7 +141,7 @@ sealed partial class Dock
         {
             base.OnMouseMove(e);
             mx=(int)(e.X/dock.scale); my=(int)(e.Y/dock.scale)+Offset;
-            Cursor=row>=0 && my>=285 && my<435 ? Cursors.Cross : Cursors.Hand;
+            Cursor=row>=0 && my>=354 && my<466 ? Cursors.Cross : Cursors.Hand;
             Invalidate();
         }
 
@@ -170,7 +171,8 @@ sealed partial class Dock
                 input.Show(); input.Focus(); input.SelectAll(); Invalidate();
             }
             else if(row<0 && y>=ListY && y<ListY+dock.items.Length*Step) SelectRow((y-ListY)/Step);
-            else if(row>=0 && y+Offset>=246 && y+Offset<282 && x>=24 && x<366) {period=(x-24)*5/342; Invalidate();}
+            else if(row>=0 && y+Offset>=246 && y+Offset<282 && x>=24 && x<366) {period=(x-24)*5/342; RefreshBars(); Invalidate();}
+            else if(row>=0 && y+Offset>=285 && y+Offset<314 && x>=201 && x<366) ChangeStyle(x>=284);
             else if(row>=0 && y+Offset>=150 && y+Offset<244) SelectRow(-1);
         }
 
@@ -278,7 +280,7 @@ sealed partial class Dock
         }
         void Detail(Graphics g, Market m)
         {
-            Box(g,12,159,366,365,17,surface,true);
+            Box(g,12,159,366,402,17,surface,true);
             T(g,"‹  自选",25,167,65,13,subtle,true);
             T(g,m.Code,100,165,190,16,fg,true,2);
             var q=m.Last;
@@ -291,11 +293,15 @@ sealed partial class Dock
                 if(i==period) Box(g,27+i*68,247,64,30,14,C(0x555451,0xffffff));
                 T(g,spans[i],27+i*68,250,64,13,period==i?fg:subtle,i==period,2);
             }
-            Plot(g,m,false,0);
-            T(g,m.Source+(q.Delayed?" · 延迟":"")+(m.Crypto?"  USDT":"  USD"),25,466,214,12,subtle);
-            T(g,q.Utc.ToLocalTime().ToString("MM-dd HH:mm:ss"),224,466,139,12,subtle,false,1);
-            T(g,m.Crypto?"Binance  ·  UTC":period==0?"腾讯分时  ·  美东时间":"腾讯日线  ·  美东日期",25,490,250,11,subtle);
-            T(g,"本地时间",270,490,93,11,subtle,false,1);
+            StyleBar(g,m);
+            if(Candles) DrawCandles(g,m);
+            else Plot(g,m,false,0);
+            T(g,m.Source+(q.Delayed?" · 延迟":"")+(m.Crypto?"  USDT":"  USD"),25,503,214,12,subtle);
+            T(g,q.Utc.ToLocalTime().ToString("MM-dd HH:mm:ss"),224,503,139,12,subtle,false,1);
+            T(g,Candles && period==0 ?
+                (m.BarFailure?"更新失败 · ":"")+m.BarSource+(m.Crypto?" · UTC":" · 美东常规时段") :
+                m.Crypto?"Binance  ·  UTC":period==0?"腾讯分时  ·  美东时间":"腾讯日线  ·  美东日期",25,527,250,11,subtle);
+            T(g,"本地时间",270,527,93,11,subtle,false,1);
         }
 
         void Plot(Graphics g,Market m,bool mini,int y)
@@ -307,7 +313,7 @@ sealed partial class Dock
                 if(!mini) T(g,"暂无该时段走势",25,350,338,14,subtle,false,2);
                 return;
             }
-            int x=mini?195:26, w=mini?66:336, top=mini?y+19:321, h=mini?24:103;
+            int x=mini?195:26, w=mini?66:336, top=mini?y+19:358, h=mini?24:103;
             double lo=a.Min(b=>b.Value),hi=a.Max(b=>b.Value);
             var data=Enumerable.Range(0,a.Length).Select(i=>new PointF(
                 U(x)+U(w)*(float)i/(a.Length-1),
@@ -320,8 +326,8 @@ sealed partial class Dock
             if(!mini) {
                 using(var b=new LinearGradientBrush(new Point(0,U(top)-1),new Point(0,U(top+h)+1),Color.FromArgb(80,c),Color.FromArgb(2,c)))
                     g.FillPolygon(b,data.Concat(new[]{new PointF(U(x+w),U(top+h)),new PointF(U(x),U(top+h))}).ToArray());
-                T(g,a[0].Key,26,430,120,11,subtle);
-                T(g,a.Last().Key,231,430,131,11,subtle,false,1);
+                T(g,a[0].Key,26,467,120,11,subtle);
+                T(g,a.Last().Key,231,467,131,11,subtle,false,1);
             }
             using(var p=new Pen(c,Math.Max(1.5f,dock.scale*(mini?1.5f:2f))) { LineJoin=LineJoin.Round }) g.DrawLines(p,data);
             int hoverIndex=a.Length-1;
@@ -329,10 +335,10 @@ sealed partial class Dock
                 if(mx>=x&&mx<=x+w&&my>=top-8&&my<=top+h+8) {
                     hoverIndex=(int)Math.Round((mx-x)*(a.Length-1)/(double)w);
                     using(var p=new Pen(subtle))g.DrawLine(p,data[hoverIndex].X,U(top),data[hoverIndex].X,U(top+h));
-                    T(g,a[hoverIndex].Key+"    "+a[hoverIndex].Value.ToString("N2"),26,287,320,14,fg,true);
+                    T(g,a[hoverIndex].Key+"    "+a[hoverIndex].Value.ToString("N2"),26,324,320,14,fg,true);
                 } else {
-                    T(g,"低  "+lo.ToString("N2"),26,287,160,12,subtle);
-                    T(g,"高  "+hi.ToString("N2"),189,287,173,12,subtle,false,1);
+                    T(g,"低  "+lo.ToString("N2"),26,324,160,12,subtle);
+                    T(g,"高  "+hi.ToString("N2"),189,324,173,12,subtle,false,1);
                 }
             }
             var dot=data[hoverIndex];
@@ -341,9 +347,9 @@ sealed partial class Dock
         }
         protected override void OnPaint(PaintEventArgs e)=>RenderBoard(e.Graphics);
 
-        public void Sample(bool day,int index,string path)
+        public void Sample(bool day,int index,string path,int span=2)
         {
-            period=2; light=day; rates=new[]{1.0,160.82,6.6743}; fxDate="示例汇率";
+            period=span; light=day; rates=new[]{1.0,160.82,6.6743}; fxDate="示例汇率";
             SelectRow(index);
             using(var image=new Bitmap(Width,Height)){
                 using(var g=Graphics.FromImage(image))RenderBoard(g);

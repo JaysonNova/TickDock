@@ -109,13 +109,16 @@ sealed partial class Market
     public void History(object[] bars)
     {
         var list = new List<KeyValuePair<string,double>>();
+        var full=new List<Candle>();
         foreach (object[] row in bars)
         {
+            var candle=ParseBar(row,!Crypto);
+            if(candle!=null)full.Add(candle);
             string day = Crypto ? DateTimeOffset.FromUnixTimeMilliseconds(Convert.ToInt64(row[0])).ToString("MM/dd", CultureInfo.InvariantCulture)
                 : ((string)row[0]).Substring(5).Replace('-', '/');
             list.Add(new KeyValuePair<string,double>(day, Num(row[Crypto ? 4 : 2])));
         }
-        if (list.Count > 2) Days = list;
+        if(list.Count>2 || Days.Count==0){Days=list;DailyBars=full.ToArray();}
     }
 
     public void Coin(string body, bool stream)

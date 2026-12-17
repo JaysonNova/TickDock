@@ -22,6 +22,7 @@ sealed partial class Dock
                 {
                     try {
                         Check(!app.Visible && app.tick.Enabled,"tray startup");
+                        var bars=System.Threading.Tasks.Task.WhenAll(app.items.Select(x=>x.GetBars()));
                         var lookup=Catalog.Search("NVDA",System.Threading.CancellationToken.None);
                         app.ToggleBoard(Cursor.Position);
                         Check(!app.Visible && app.board.Visible,"tray panel");
@@ -30,9 +31,16 @@ sealed partial class Dock
                         File.WriteAllText("lookup.txt",lookup.Status==System.Threading.Tasks.TaskStatus.RanToCompletion ?
                             "NVDA search: "+lookup.Result.Length : "search unavailable");
 
+                        await bars;
                         app.board.Sample(true,-1,"cat-panel.png");
+                        app.prefs.Candles=true;
+                        app.board.Sample(true,1,"candles.png",0);
+                        app.board.Sample(false,0,"crypto.png",0);
+                        app.board.Sample(true,2,"year.png",4);
+                        app.board.Sample(false,1,"daily.png",2);
+                        app.prefs.Candles=false;
                         app.board.SelectRow(1);
-                        Check(app.board.Height==app.U(440),"compact details");
+                        Check(app.board.Height==app.U(477),"compact details");
                         app.board.Hide();
                         app.SetTrayOnly(false);
                         Check(app.Visible,"restore strip");
@@ -62,7 +70,7 @@ sealed partial class Dock
                         app.board.Hide();
                         File.WriteAllLines("check.txt", app.items.Select(m => m.Code + " " +
                             (m.Last == null ? "unavailable" : m.Last.Session + " " + m.Last.PriceText) +
-                            " logo=" + (Catalog.Picture(m.Code)!=null) + " source=" + m.Source + " stream=" + m.Streaming + " feed=" + m.FeedState + " events=" + m.Received + " minutes=" + m.Minutes.Count + " bars=" + m.Days.Count + " " + m.Error));
+                            " candles="+m.SessionBars.Length+" provider="+m.BarSource+" daily="+m.DailyBars.Length+" logo=" + (Catalog.Picture(m.Code)!=null) + " source=" + m.Source + " stream=" + m.Streaming + " feed=" + m.FeedState + " events=" + m.Received + " minutes=" + m.Minutes.Count + " bars=" + m.Days.Count + " " + m.Error));
                     } catch(Exception ex) {
                         result=1;
                         File.WriteAllText("error.txt",ex.ToString());
@@ -91,6 +99,16 @@ sealed partial class Dock
 
     static void Test()
     {
+        var us=Market.ParseBar(new object[]{"2026-12-15","23","24","26","22"},true);
+        Check(us.Open==23 && us.Close==24 && us.High==26 && us.Low==22,"Tencent mapping");
+        var coin=Market.ParseBar(new object[]{1000L,"23","26","22","24"},false);
+        Check(coin.Close==24 && coin.Low==22 && coin.High==26,"Binance mapping");
+        Check(Candle.From(DateTime.Today,10,9,7,8)==null,"invalid high");
+        var monday=new DateTime(2026,12,14,9,30,0);
+        var merged=Candle.Combine(new[]{Candle.From(monday,10,14,7,13),Candle.From(monday.AddMinutes(5),13,15,11,12)},t=>t.Date);
+        Check(merged.Length==1 && merged[0].Open==10 && merged[0].High==15 && merged[0].Low==7 && merged[0].Close==12,"OHLC aggregate");
+        Check(Market.RegularSession(new[]{Candle.From(monday,1,1,1,1),Candle.From(monday.AddDays(1),2,2,2,2),
+            Candle.From(monday.AddDays(1).AddHours(7),3,3,3,3)}).Single().Close==2,"latest session");
         Check(Parse("btc,IBIT nvda BTCUSDT").Length==3 && Parse("x/?")==null,"symbols");
         Check(Catalog.Match("英伟达").Single().Code=="NVDA","Chinese search");
         Check(Catalog.ParseResults(@"{""symbols"":[{""symbol"":""IBM"",""prefix"":""NYSE"",""logoid"":""ibm""}]}").Single().Logo=="ibm","symbol lookup");

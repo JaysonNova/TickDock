@@ -96,6 +96,7 @@ sealed partial class Dock : Form
 
     async void UpdateAll()
     {
+        if(board?.Visible==true) board.RefreshBars();
         foreach(var asset in items) if(board?.Visible==true || demo) _=asset.Intraday();
         await System.Threading.Tasks.Task.WhenAll(items.Select(x => x.Refresh()));
         if (!IsDisposed) Invalidate();
