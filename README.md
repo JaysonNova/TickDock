@@ -3,11 +3,15 @@
 [![Windows 构建与安装测试](https://github.com/JaysonNova/TickDock/actions/workflows/windows.yml/badge.svg)](https://github.com/JaysonNova/TickDock/actions/workflows/windows.yml)
 [![最新版本](https://img.shields.io/github/v/release/JaysonNova/TickDock)](https://github.com/JaysonNova/TickDock/releases/latest)
 
-在 Windows 任务栏上方同时查看美股、ETF 和加密货币。默认显示 BTC/USDT、IBIT 和 NVDA，单击行情条打开自选面板，再点击标的查看走势。无需注册或填写 API 密钥。
+默认只在 Windows 通知区域显示一只小猫。单击它查看 BTC/USDT、IBIT 和 NVDA 等自选行情，点击外部即可收起。无需注册或填写 API 密钥。
 
-**[下载 Windows 安装包](https://github.com/JaysonNova/TickDock/releases/download/v1.2.0/TickDock-1.2.0-Setup.exe)** · [免安装版](https://github.com/JaysonNova/TickDock/releases/latest/download/TickDock.exe) · [全部版本](https://github.com/JaysonNova/TickDock/releases)
+**[下载 Windows 安装包](https://github.com/JaysonNova/TickDock/releases/download/v1.3.0/TickDock-1.3.0-Setup.exe)** · [免安装版](https://github.com/JaysonNova/TickDock/releases/latest/download/TickDock.exe) · [全部版本](https://github.com/JaysonNova/TickDock/releases)
 
-![底部行情条](preview.png)
+![单击托盘小猫打开紧凑自选面板](cat-panel.png)
+
+第一次运行时，如果时钟旁边没有小猫，请打开通知区域的 **∧**，将 TickDock 拖到时钟旁。右键小猫取消勾选「仅显示托盘小猫」即可恢复行情条。
+
+![可选行情条](preview.png)
 
 <p><img src="list.png" width="46%" alt="深色自选列表与汇率换算" /> <img src="detail.png" width="46%" alt="浅色 IBIT 行情详情和价格曲线" /></p>
 
@@ -31,33 +35,33 @@ TickDock 参考了 Koban 的行情轮播与双行布局、自选列表中的迷�
 
 | 版本 | 文件 | 使用方法 |
 | --- | --- | --- |
-| 安装版（推荐） | [TickDock-1.2.0-Setup.exe](https://github.com/JaysonNova/TickDock/releases/download/v1.2.0/TickDock-1.2.0-Setup.exe) | 按中文向导安装。仅为当前用户添加开始菜单快捷方式，无需管理员权限。 |
+| 安装版（推荐） | [TickDock-1.3.0-Setup.exe](https://github.com/JaysonNova/TickDock/releases/download/v1.3.0/TickDock-1.3.0-Setup.exe) | 按中文向导安装。仅为当前用户添加开始菜单快捷方式，无需管理员权限。 |
 | 免安装版 | [TickDock.exe](https://github.com/JaysonNova/TickDock/releases/latest/download/TickDock.exe) | 保存到常用文件夹，双击启动。 |
 
 更新前请右键单击托盘图标，选择「退出 TickDock」。安装版可直接运行新版安装包，免安装版替换原文件即可。两种版本共用自选列表。
 
-发布文件未做数字签名，Windows 可能显示未知发布者提示。可在下载目录打开 PowerShell，运行以下命令，将输出与同一版本的 [SHA256SUMS](https://github.com/JaysonNova/TickDock/releases/download/v1.2.0/SHA256SUMS) 对照。
+发布文件未做数字签名，Windows 可能显示未知发布者提示。可在下载目录打开 PowerShell，运行以下命令，将输出与同一版本的 [SHA256SUMS](https://github.com/JaysonNova/TickDock/releases/download/v1.3.0/SHA256SUMS) 对照。
 
 ```powershell
-Get-FileHash .\TickDock-1.2.0-Setup.exe -Algorithm SHA256
+Get-FileHash .\TickDock-1.3.0-Setup.exe -Algorithm SHA256
 ```
 
 ## 日常操作
 
-- 单击行情条打开面板，点选一行进入详情。可切换 1 日、1 周、1 月、3 月、1 年，移动鼠标查看曲线上各点的数值。点击「‹ 自选」或按 Esc 返回。点击面板外部收起。
-- 点击「亮 / 暗」切换面板配色，点击「+」编辑自选。点击 USD、JPY 或 CNY 卡片，输入金额并回车。参考汇率来自 Frankfurter，日期见卡片下方，离线时可能不可用。
+- 单击托盘小猫或行情条打开面板，点选一行进入详情。可切换 1 日、1 周、1 月、3 月、1 年，移动鼠标查看曲线上各点的数值。点击「‹ 自选」或按 Esc 返回。点击面板外部收起。
+- 点击「亮 / 暗」切换面板配色，点击「+」编辑自选。在「行情条与数据源」勾选「在自选面板显示汇率换算」后，点击 USD、JPY 或 CNY 卡片，输入金额并回车。参考汇率来自 Frankfurter，日期见卡片下方，离线时可能不可用。
 - 详情底部显示实际选用的报价来源和本机时间。迷你图优先使用日内数据，缺少分时数据时使用近期日线。
 - 按住左键拖动。右键可刷新、修改自选、切换置顶或回到主屏任务栏上方。
-- 双击托盘图标显示或隐藏。完全关闭请右键选择「退出 TickDock」。
+- 右键小猫可以切换仅托盘模式。完全关闭请右键选择「退出 TickDock」。
 ### 自选与搜索
 
-点击「+」输入代码、中文名或英文名，在结果里双击标的，调整顺序后保存。支持 1 至 6 个标的。搜索会查询 TradingView，筛选美国主要交易所股票、ETF 和 Binance USDT 现货。离线可搜索内置常见标的或逐个手动输入代码。BTC、ETH 自动补全为 USDT 交易对。
+点击「+」输入代码、中文名或英文名，在结果里双击标的，调整顺序后保存。支持 1 至 8 个标的。搜索会查询 TradingView，筛选美国主要交易所股票、ETF 和 Binance USDT 现货。离线可搜索内置常见标的或逐个手动输入代码。BTC、ETH 自动补全为 USDT 交易对。
 
 ### 行情条与数据源
 
-右键行情条选择「行情条与数据源」，或点击弹窗右上角的滑杆图标。
+右键托盘小猫或行情条选择「行情条与数据源」，或点击弹窗右上角的滑杆图标。
 
-- 布局可选并排、轮播和双行。轮播默认每 5 秒切换，可设为 2 至 60 秒。
+- 取消勾选「仅显示托盘小猫」后，布局可选并排、轮播和双行。轮播默认每 5 秒切换，可设为 2 至 60 秒。
 - 选择 TradingView 或腾讯证券作为美股与 ETF 的优先报价来源。该设置不影响币种行情、历史图表或图标。
 - 默认开启「图标总是走备用源」，直接通过 images.weserv.nl 获取 TradingView 图标。关闭该项会先尝试原站，失败后再尝试备用源。美股图标也可能回退到 Financial Modeling Prep。图标服务会收到对应的图标地址或代码。关闭「显示品牌图标」可停止发起新的图标请求。
 
