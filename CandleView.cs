@@ -47,15 +47,15 @@ sealed partial class Dock
             const int x=26, w=336, top=358, h=103;
             float pitch=(float)U(w)/n;
             double min=bars.Min(v=>v.Low), max=bars.Max(v=>v.High);
-            float Y(double price)=>U(top)+U(h)*(float)(max==min?.5:(max-price)/(max-min));
+            float Y(double price)=>U(top)+U(h)*(float)(max==min ? .5 : (max-price)/(max-min));
             bool over=mx>=x && mx<=x+w && my>=top-4 && my<=top+h+4;
             int selected=over?Math.Min(n-1,(mx-x)*n/w):n-1;
             var bar=bars[selected];
-            string stamp=bar.Time.ToString(period==0?"MM/dd HH:mm":"yy/MM/dd",CultureInfo.InvariantCulture);
+            string stamp=bar.Time.ToString(period==0?"MM/dd HH:mm":"yyyy/MM/dd",CultureInfo.InvariantCulture);
             T(g,stamp,26,315,118,12,subtle,true);
             T(g,"开 "+Money(bar.Open),144,315,103,12,fg);
             T(g,"收 "+Money(bar.Close),245,315,117,12,tint(bar.Close-bar.Open),true,1);
-            T(g,over?"":"最近一根",26,334,108,11,subtle);
+            T(g,period==4?"周起始日":over?"选中时间":"最近一根",26,334,108,11,subtle);
             T(g,"高 "+Money(bar.High),144,334,103,12,fg);
             T(g,"低 "+Money(bar.Low),245,334,117,12,fg,false,1);
             var state=g.Save();

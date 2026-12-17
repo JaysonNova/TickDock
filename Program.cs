@@ -35,6 +35,7 @@ sealed partial class Dock
                         app.board.Sample(true,-1,"cat-panel.png");
                         app.prefs.Candles=true;
                         app.board.Sample(true,1,"candles.png",0);
+                        app.board.Sample(true,1,"hover.png",0,true);
                         app.board.Sample(false,0,"crypto.png",0);
                         app.board.Sample(true,2,"year.png",4);
                         app.board.Sample(false,1,"daily.png",2);
@@ -105,6 +106,11 @@ sealed partial class Dock
         Check(coin.Close==24 && coin.Low==22 && coin.High==26,"Binance mapping");
         Check(Candle.From(DateTime.Today,10,9,7,8)==null,"invalid high");
         var monday=new DateTime(2026,12,14,9,30,0);
+        foreach(int shift in new[]{0,5,10}){
+            var fiveMinute=Enumerable.Range(0,288).Select(i=>Candle.From(monday.AddMinutes(shift+5*i),1,3,1,2)).ToList();
+            var chart=Market.QuarterHours(fiveMinute);
+            Check(chart.Length==96 && chart.First().Time>=fiveMinute.First().Time,"rolling 15m");
+        }
         var merged=Candle.Combine(new[]{Candle.From(monday,10,14,7,13),Candle.From(monday.AddMinutes(5),13,15,11,12)},t=>t.Date);
         Check(merged.Length==1 && merged[0].Open==10 && merged[0].High==15 && merged[0].Low==7 && merged[0].Close==12,"OHLC aggregate");
         Check(Market.RegularSession(new[]{Candle.From(monday,1,1,1,1),Candle.From(monday.AddDays(1),2,2,2,2),
@@ -117,11 +123,11 @@ sealed partial class Dock
             File.WriteAllText(testPath,"{\"Layout\":2,\"Interval\":4}");
             var migrated=Options.Read(testPath);
             Check(migrated.TrayOnly && !migrated.Converter && migrated.Layout==Strip.Stack,"upgrade defaults");
-            var opt=new Options {TrayOnly=false, Converter=true, Layout=Strip.Stack, Interval=12, Mirror=false, First=Priority.Tencent,
+            var opt=new Options {TrayOnly=false, Converter=true, Layout=Strip.Stack, Interval=12, Candles=true, Mirror=false, First=Priority.Tencent,
                 Assets=new[]{Catalog.Find("IBIT")}};
             File.WriteAllText(testPath,new JavaScriptSerializer().Serialize(opt));
             var saved=Options.Read(testPath);
-            Check(!saved.TrayOnly && saved.Converter && saved.Layout==Strip.Stack && !saved.Mirror && saved.Interval==12 && saved.First==Priority.Tencent &&
+            Check(saved.Candles && !saved.TrayOnly && saved.Converter && saved.Layout==Strip.Stack && !saved.Mirror && saved.Interval==12 && saved.First==Priority.Tencent &&
                 saved.Assets.Single().Code=="IBIT","settings persistence");
         } finally {File.Delete(testPath);}
         var a=new Quote{Utc=DateTime.UtcNow,Session="盘中"};

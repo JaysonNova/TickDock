@@ -347,10 +347,11 @@ sealed partial class Dock
         }
         protected override void OnPaint(PaintEventArgs e)=>RenderBoard(e.Graphics);
 
-        public void Sample(bool day,int index,string path,int span=2)
+        public void Sample(bool day,int index,string path,int span=2,bool hover=false)
         {
             period=span; light=day; rates=new[]{1.0,160.82,6.6743}; fxDate="示例汇率";
             SelectRow(index);
+            if(hover){mx=192;my=405;}
             using(var image=new Bitmap(Width,Height)){
                 using(var g=Graphics.FromImage(image))RenderBoard(g);
                 image.Save(path,System.Drawing.Imaging.ImageFormat.Png);

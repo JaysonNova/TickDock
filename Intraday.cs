@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using Map=System.Collections.Generic.Dictionary<string,object>;
@@ -9,6 +10,14 @@ sealed partial class Market
     public List<KeyValuePair<string,double>> Minutes = new List<KeyValuePair<string,double>>();
     DateTime minutesAt;
     bool fetching;
+    internal static Candle[] QuarterHours(List<Candle> bars)
+    {
+        var grouped=Candle.Combine(bars,t=>t.Date.AddMinutes(15*Math.Floor(t.TimeOfDay.TotalMinutes/15)));
+        // A rolling 288-sample window can start partway through the oldest quarter hour.
+        int start=grouped.Length>0 && grouped[0].Time<bars[0].Time ? 1 : 0;
+        return new ArraySegment<Candle>(grouped,start,grouped.Length-start).ToArray();
+    }
+
     public async Task Intraday()
     {
         if(fetching || DateTime.UtcNow-minutesAt<TimeSpan.FromMinutes(1)) return;
@@ -24,7 +33,7 @@ sealed partial class Market
                     var t=DateTimeOffset.FromUnixTimeMilliseconds(Convert.ToInt64(line[0]));
                     list.Add(new KeyValuePair<string,double>(t.UtcDateTime.ToString("HH:mm"),Num(line[4])));
                 }
-                SessionBars=Candle.Combine(bars,t=>t.Date.AddMinutes(15*Math.Floor(t.TimeOfDay.TotalMinutes/15)));
+                SessionBars=QuarterHours(bars);
                 BarSource="Binance";
                 BarFailure=SessionBars.Length==0;
             }else{
