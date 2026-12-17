@@ -85,14 +85,19 @@ static class Catalog
         if(Pictures.ContainsKey(item.Code)||!Fetching.Add(item.Code)) return;
         try {
             string id=item.Logo;
-            if(string.IsNullOrEmpty(id) || item.Code=="IBIT") {
+            if(string.IsNullOrEmpty(id)) {
                 try {
                     var result=(await Search(item.Code,CancellationToken.None)).FirstOrDefault(x=>x.Code==item.Code && x.Logo!="");
                     if(result!=null) id=result.Logo;
                 } catch(Exception) { }
             }
             if(!Regex.IsMatch(id??"", @"^[a-zA-Z0-9_-]+(/[a-zA-Z0-9_-]+)?$")) return;
-            byte[] bytes=await Client.GetByteArrayAsync("https://s3-symbol-logo.tradingview.com/"+id+"--big.png");
+            string url="https://images.weserv.nl/?url=s3-symbol-logo.tradingview.com/"+id+".svg&w=64&output=png";
+            byte[] bytes;
+            try { bytes=await Client.GetByteArrayAsync(url); }
+            catch(HttpRequestException) when(!item.Code.EndsWith("USDT") && Regex.IsMatch(item.Code,"^[A-Z0-9.]+$")) {
+                bytes=await Client.GetByteArrayAsync("https://financialmodelingprep.com/image-stock/"+item.Code+".png");
+            }
             using(var mem=new MemoryStream(bytes))
             using(var image=Image.FromStream(mem,true,true)){
                 if(image.Width<=512 && image.Height<=512)

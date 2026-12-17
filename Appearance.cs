@@ -13,6 +13,7 @@ static class Appearance
         if(SystemInformation.HighContrast) return false;
         Set(form,20,dark?1:0);
         if(!Set(form,33,compact?3:2)) return false;
+        if(form.FormBorderStyle!=FormBorderStyle.None) Set(form,38,2); // DWMSBT_MAINWINDOW on Windows 11 22H2+
         Set(form,34,ColorTranslator.ToWin32(dark?Color.FromArgb(72,72,74):Color.FromArgb(212,212,215)));
         return true;
     }

@@ -28,6 +28,23 @@ sealed partial class Dock
                     File.WriteAllText("lookup.txt",lookup.Status==System.Threading.Tasks.TaskStatus.RanToCompletion ?
                         "NVDA search: "+lookup.Result.Length : "search unavailable");
                     app.board.Sample(false,-1,"brands.png");
+                    app.board.Sample(true,1,"stock.png");
+                    foreach(var mode in new[]{Strip.Side,Strip.Stack,Strip.Cycle}){
+                        app.prefs.Layout=mode;
+                        app.Arrange(true);
+                        using(var im=new Bitmap(app.Width,app.Height)){
+                            using(var gfx=Graphics.FromImage(im))app.Render(gfx);
+                            im.Save(mode.ToString()+".png",System.Drawing.Imaging.ImageFormat.Png);
+                        }
+                    }
+                    using(var preferences=new Preferences(app,1)){
+                        preferences.Show();
+                        using(var im=new Bitmap(preferences.Width,preferences.Height)){
+                            preferences.DrawToBitmap(im,new Rectangle(Point.Empty,im.Size));
+                            im.Save("settings.png",System.Drawing.Imaging.ImageFormat.Png);
+                        }
+                        preferences.Close();
+                    }
                     app.board.SelectRow(1);
                     app.board.Hide();
                     File.WriteAllLines("check.txt", app.items.Select(m => m.Code + " " +
@@ -62,6 +79,15 @@ sealed partial class Dock
         Check(Parse("btc,IBIT nvda BTCUSDT").Length==3 && Parse("x/?")==null,"symbols");
         Check(Catalog.Match("英伟达").Single().Code=="NVDA","Chinese search");
         Check(Catalog.ParseResults(@"{""symbols"":[{""symbol"":""IBM"",""prefix"":""NYSE"",""logoid"":""ibm""}]}").Single().Logo=="ibm","symbol lookup");
+        var testPath=Path.GetTempFileName();
+        try {
+            var opt=new Options {Layout=Strip.Stack, Interval=12, First=Priority.Tencent,
+                Assets=new[]{Catalog.Find("IBIT")}};
+            File.WriteAllText(testPath,new JavaScriptSerializer().Serialize(opt));
+            var saved=Options.Read(testPath);
+            Check(saved.Layout==Strip.Stack && saved.Interval==12 && saved.First==Priority.Tencent &&
+                saved.Assets.Single().Code=="IBIT","settings persistence");
+        } finally {File.Delete(testPath);}
         var a=new Quote{Utc=DateTime.UtcNow,Session="盘中"};
         var b=new Quote{Utc=a.Utc.AddSeconds(5),Session="盘中"};
         Check(Market.Preferred(a,b,Priority.TradingView)==a && Market.Preferred(a,b,Priority.Tencent)==b,"preferred source");
