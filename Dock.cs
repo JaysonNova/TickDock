@@ -80,7 +80,7 @@ sealed partial class Dock : Form
     {
         stop?.Cancel();
         stop?.Dispose();
-        if(prefs.Logos) foreach(var m in items) _=Catalog.Load(m.Info);
+        if(prefs.Logos) foreach(var m in items) _=Catalog.Load(m.Info,prefs.Mirror);
         stop = new CancellationTokenSource();
         _ = Market.Stocks(items,stop.Token);
         foreach (var item in items) if (item.Crypto) _ = item.Stream(stop.Token);

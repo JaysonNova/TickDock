@@ -14,7 +14,7 @@ sealed class Options
     public Strip Layout;
     public Priority First;
     public int Interval=5;
-    public bool Logos=true, Pause=true, Light;
+    public bool Logos=true, Mirror=true, Pause=true, Light;
     public Listing[] Assets=new Listing[0];
     public static Options Read(string path)
     {
@@ -75,7 +75,7 @@ sealed partial class Dock
         readonly Label hint=new Label();
         readonly ComboBox style=new ComboBox(), first=new ComboBox();
         readonly NumericUpDown interval=new NumericUpDown { Minimum=2,Maximum=60 };
-        readonly CheckBox logos=new CheckBox(),pause=new CheckBox();
+        readonly CheckBox mirror=new CheckBox(),logos=new CheckBox(),pause=new CheckBox();
         readonly Dock dock;
         CancellationTokenSource search;
         public Options Result;
@@ -132,7 +132,10 @@ sealed partial class Dock
             Place(display,new Label(),22,73,160,25,"轮播间隔（秒）");
             Place(display,interval,184,68,78,26);
             Place(display,pause,277,67,200,28,"鼠标悬停时暂停");
-            Place(display,logos,22,112,420,32,"显示品牌图标");
+            Place(display,logos,22,104,156,28,"显示品牌图标");
+            Place(display,mirror,184,104,291,28,"图标总是走备用源");
+            Place(display,new Label(),22,138,450,40,"开启后直接通过 images.weserv.nl 获取图标，跳过原站等待。");
+            logos.CheckedChanged+=(s,e)=>mirror.Enabled=logos.Checked;
             Place(display,new Label(),22,177,154,24,"美股报价优先级");
             first.Items.AddRange(new[]{"TradingView  →  腾讯证券","腾讯证券  →  TradingView"});
             Place(display,first,184,172,281,30);
@@ -141,14 +144,14 @@ sealed partial class Dock
             var opt=d.prefs;
             style.SelectedIndexChanged+=(s,e)=>interval.Enabled=pause.Enabled=style.SelectedIndex==1;
             style.SelectedIndex=(int)opt.Layout;first.SelectedIndex=(int)opt.First;
-            logos.Checked=opt.Logos;pause.Checked=opt.Pause;interval.Value=opt.Interval;
+            logos.Checked=opt.Logos;mirror.Checked=opt.Mirror;mirror.Enabled=logos.Checked;pause.Checked=opt.Pause;interval.Value=opt.Interval;
             var cancel=Place(this,new Button(),316,444,94,34,"取消");
             cancel.DialogResult=DialogResult.Cancel;CancelButton=cancel;
             var save=Place(this,new Button(),420,444,98,34,"保存");
             save.Click+=(s,e)=>{
                 if(watch.Items.Count==0){tabs.SelectedIndex=0;hint.Text="请至少添加一个标的。";return;}
                 Result=new Options{Layout=(Strip)style.SelectedIndex,Interval=(int)interval.Value,
-                    First=(Priority)first.SelectedIndex,Logos=logos.Checked,Pause=pause.Checked,
+                    First=(Priority)first.SelectedIndex,Logos=logos.Checked,Mirror=mirror.Checked,Pause=pause.Checked,
                     Light=opt.Light,Assets=watch.Items.Cast<Listing>().ToArray()};
                 DialogResult=DialogResult.OK;
             };

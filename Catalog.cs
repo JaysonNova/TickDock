@@ -80,7 +80,7 @@ static class Catalog
     static readonly Dictionary<string,Bitmap> Pictures=new Dictionary<string,Bitmap>();
     static readonly HashSet<string> Fetching=new HashSet<string>();
     public static Bitmap Picture(string code) => Pictures.TryGetValue(code,out Bitmap b)?b:null;
-    public static async Task Load(Listing item)
+    public static async Task Load(Listing item,bool mirror)
     {
         if(Pictures.ContainsKey(item.Code)||!Fetching.Add(item.Code)) return;
         try {
@@ -93,17 +93,29 @@ static class Catalog
             }
             if(!Regex.IsMatch(id??"", @"^[a-zA-Z0-9_-]+(/[a-zA-Z0-9_-]+)?$")) return;
             string url="https://images.weserv.nl/?url=s3-symbol-logo.tradingview.com/"+id+".svg&w=64&output=png";
+            if(!mirror){
+                try {
+                    var png=await Client.GetByteArrayAsync("https://s3-symbol-logo.tradingview.com/"+id+"--big.png");
+                    if(Decode(item.Code,png))return;
+                }catch(Exception){ /* Fall through to the SVG renderer. */ }
+            }
             byte[] bytes;
             try { bytes=await Client.GetByteArrayAsync(url); }
             catch(HttpRequestException) when(!item.Code.EndsWith("USDT") && Regex.IsMatch(item.Code,"^[A-Z0-9.]+$")) {
                 bytes=await Client.GetByteArrayAsync("https://financialmodelingprep.com/image-stock/"+item.Code+".png");
             }
-            using(var mem=new MemoryStream(bytes))
-            using(var image=Image.FromStream(mem,true,true)){
-                if(image.Width<=512 && image.Height<=512)
-                    Pictures[item.Code]=new Bitmap(image,64,64);
-            }
+            Decode(item.Code,bytes);
         } catch(Exception) { /* The ticker stays usable without a logo. */ }
         finally {Fetching.Remove(item.Code);}
+    }
+
+    static bool Decode(string code,byte[] bytes)
+    {
+        using(var mem=new MemoryStream(bytes))
+        using(var image=Image.FromStream(mem,true,true)){
+            if(image.Width>512 || image.Height>512)return false;
+            Pictures[code]=new Bitmap(image,64,64);
+            return true;
+        }
     }
 }

@@ -81,11 +81,11 @@ sealed partial class Dock
         Check(Catalog.ParseResults(@"{""symbols"":[{""symbol"":""IBM"",""prefix"":""NYSE"",""logoid"":""ibm""}]}").Single().Logo=="ibm","symbol lookup");
         var testPath=Path.GetTempFileName();
         try {
-            var opt=new Options {Layout=Strip.Stack, Interval=12, First=Priority.Tencent,
+            var opt=new Options {Layout=Strip.Stack, Interval=12, Mirror=false, First=Priority.Tencent,
                 Assets=new[]{Catalog.Find("IBIT")}};
             File.WriteAllText(testPath,new JavaScriptSerializer().Serialize(opt));
             var saved=Options.Read(testPath);
-            Check(saved.Layout==Strip.Stack && saved.Interval==12 && saved.First==Priority.Tencent &&
+            Check(saved.Layout==Strip.Stack && !saved.Mirror && saved.Interval==12 && saved.First==Priority.Tencent &&
                 saved.Assets.Single().Code=="IBIT","settings persistence");
         } finally {File.Delete(testPath);}
         var a=new Quote{Utc=DateTime.UtcNow,Session="盘中"};
