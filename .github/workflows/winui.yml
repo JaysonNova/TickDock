@@ -31,3 +31,12 @@ jobs:
           path: |
             dist/*.png
             dist/*.txt
+      - name: Install, launch and uninstall
+        run: ./packaging/winui.ps1
+      - uses: actions/upload-artifact@v6
+        with:
+          name: TickDock-WinUI-x64
+          compression-level: 0
+          path: |
+            dist/*-Setup.exe
+            dist/SHA256SUMS

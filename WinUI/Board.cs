@@ -5,7 +5,6 @@ using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.System;
 using System.Text.Json;
 using Windows.UI;
-using static Microsoft.UI.Xaml.HorizontalAlignment;
 using Align = Microsoft.UI.Xaml.HorizontalAlignment;
 using Image = Microsoft.UI.Xaml.Controls.Image;
 
@@ -28,7 +27,7 @@ public partial class App
         foreach (var node in nodes) s.Children.Add(node);
         return s;
     }
-    static Grid Row(params (double width, UIElement node)[] cells)
+    static Grid Row(params (double width, FrameworkElement node)[] cells)
     {
         var grid = new Grid { ColumnSpacing = 8 };
         foreach (var (width, node) in cells)
@@ -130,7 +129,7 @@ public partial class App
         var state = Text("", 11, false, .68);
         var price = Text("", 16, true);
         var pct = Text("", 13, true);
-        price.HorizontalAlignment = pct.HorizontalAlignment = Right;
+        price.HorizontalAlignment = pct.HorizontalAlignment = Align.Right;
         var spark = new Chart(m, 74, 30, prefs.Light, true);
         paint += () => {
             state.Text = Status(m);
@@ -141,7 +140,7 @@ public partial class App
         };
         var button = Btn(Row((34,badge),(0,Stack(1,label,state)),(74,spark.Canvas),(114,Stack(1,price,pct))),
             () => ShowBoard(m), m.Info.Name + "  " + m.Code);
-        button.HorizontalAlignment = button.HorizontalContentAlignment = Stretch;
+        button.HorizontalAlignment = button.HorizontalContentAlignment = Align.Stretch;
         button.Height = 64;
         button.Padding = new(12,4,12,4);
         return button;
