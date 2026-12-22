@@ -17,7 +17,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260921001" />
-    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.3916" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.4654" />
     <PackageReference Include="System.Drawing.Common" Version="10.0.1" />
     <Compile Include="../Market.cs;../Intraday.cs;../Candles.cs;../StockFeed.cs;../Catalog.cs;../Cat.cs;../Settings.cs" />
   </ItemGroup>
