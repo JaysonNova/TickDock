@@ -79,34 +79,38 @@ public partial class App
                 if (i<0) return;
                 watch.Items.RemoveAt(i); watch.SelectedIndex=Math.Min(i,watch.Items.Count-1);
             }))),watch);
+        search.VerticalAlignment=VerticalAlignment.Top;
         Search();
 
-        ComboBox Choice(string[] names,int i)=> new() { ItemsSource=names,SelectedIndex=i,MinWidth=214 };
+
         ToggleSwitch Switch(bool on)=>new() { IsOn=on, OnContent="开",OffContent="关" };
         var only=Switch(prefs.TrayOnly);
-        var layout=Choice(["并排显示","轮播显示","双行显示"],(int)prefs.Layout);
+        var mode=prefs.Layout;
+        var priority=prefs.First;
+        Grid layout=null;
         var interval=new NumberBox { Value=prefs.Interval,Minimum=2,Maximum=60,SpinButtonPlacementMode=NumberBoxSpinButtonPlacementMode.Inline };
         var pause=Switch(prefs.Pause);
         var logos=Switch(prefs.Logos);
         var mirror=Switch(prefs.Mirror);
         var converter=Switch(prefs.Converter);
-        var first=Choice(["TradingView → 腾讯证券","腾讯证券 → TradingView"],(int)prefs.First);
+        var first=Segments(["TradingView 优先","腾讯证券优先"],(int)priority,i=>priority=(Priority)i);
         void Enable()
         {
-            layout.IsEnabled=!only.IsOn;
-            pause.IsEnabled=interval.IsEnabled=layout.IsEnabled && layout.SelectedIndex==1;
+            foreach (Control button in layout.Children) button.IsEnabled=!only.IsOn;
+            pause.IsEnabled=interval.IsEnabled=!only.IsOn && mode==Strip.Cycle;
             mirror.IsEnabled=logos.IsOn;
         }
         only.Toggled += (_,_)=>Enable();
-        layout.SelectionChanged += (_,_)=>Enable();
+        layout=Segments(["并排","轮播","双行"],(int)mode,i=> { mode=(Strip)i; Enable(); });
         logos.Toggled += (_,_)=>Enable();
         Enable();
         var settings=Stack(10,Row((0,Text("仅显示托盘小猫")),(-1,only)),
-            Row((0,Text("行情条布局")),(-1,layout)),Row((0,Text("轮播间隔（秒）")),(-1,interval)),
+            Row((150,Text("行情条布局")),(0,layout)),Row((0,Text("轮播间隔（秒）")),(-1,interval)),
             Row((0,Text("悬停时暂停轮播")),(-1,pause)), Row((0,Text("面板显示汇率换算")),(-1,converter)),
             Row((0,Text("显示品牌图标")),(-1,logos)), Row((0,Text("优先使用图标镜像 images.weserv.nl")),(-1,mirror)),
-            Row((0,Text("美股和 ETF 报价优先级")),(-1,first)),
+            Row((150,Text("美股和 ETF 报价")),(0,first)),
             Text("首选报价缺失或落后超过 30 秒时使用备用来源。",12,false,.72));
+        settings.VerticalAlignment=VerticalAlignment.Top;
         var scroll=new ScrollViewer { VerticalAlignment=VerticalAlignment.Stretch };
         void SelectTab(int index) { scroll.Content=index==1 ? settings : search; }
         var nav=Segments(["自选与搜索","行情条与数据源"],display ? 1 : 0,SelectTab);
@@ -116,9 +120,9 @@ public partial class App
             if (watch.Items.Count==0) { ((Microsoft.UI.Xaml.Controls.Primitives.ToggleButton)nav.Children[0]).IsChecked=true;
                 ((Microsoft.UI.Xaml.Controls.Primitives.ToggleButton)nav.Children[1]).IsChecked=false; SelectTab(0); hint.Text="请至少添加一个标的"; return; }
             prefs.Assets=watch.Items.Cast<Listing>().ToArray();
-            prefs.TrayOnly=only.IsOn; prefs.Layout=(Strip)layout.SelectedIndex;
+            prefs.TrayOnly=only.IsOn; prefs.Layout=mode;
             prefs.Interval=double.IsFinite(interval.Value) ? Math.Clamp((int)interval.Value,2,60) : 5;
-            prefs.First=(Priority)first.SelectedIndex; prefs.Logos=logos.IsOn;
+            prefs.First=priority; prefs.Logos=logos.IsOn;
             prefs.Mirror=mirror.IsOn; prefs.Pause=pause.IsOn; prefs.Converter=converter.IsOn;
             items=prefs.Assets.Select(a=>new Market(a.Code)).ToArray();
             Save(); StartFeeds(); editor.Close();
@@ -127,7 +131,8 @@ public partial class App
         save.Style=(Style)Resources["AccentButtonStyle"];
         var footer=Row((0,Text("保存后立即生效",12,false,.7)),(-1,Btn("取消",()=>editor.Close())),(-1,save));
         var root=new Grid { Padding=new(24), RowSpacing=16, RequestedTheme=prefs.Light ? ElementTheme.Light : ElementTheme.Dark };
-        if (editor.SystemBackdrop==null) root.Background=Brush(prefs.Light ? 0xf4f6f9u : 0x1b2029u);
+        root.Background=Brush(prefs.Light ? 0xf4f6f9u : 0x1b2029u);
+        if (editor.SystemBackdrop!=null && !test) root.Background.Opacity=.83;
         foreach (var child in new FrameworkElement[]{nav,scroll,footer}) {
             Grid.SetRow(child,root.Children.Count);
             root.RowDefinitions.Add(new() { Height=child==scroll ? new GridLength(1,GridUnitType.Star) : GridLength.Auto });
