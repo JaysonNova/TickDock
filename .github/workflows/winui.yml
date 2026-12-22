@@ -1,0 +1,33 @@
+name: WinUI
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet publish WinUI/TickDock.csproj -c Release -o dist/app
+      - name: Verify WinUI
+        shell: pwsh
+        run: |
+          $p = Start-Process .\dist\app\TickDock.exe -WorkingDirectory $pwd.Path -ArgumentList '--test' -PassThru
+          if (!$p.WaitForExit(60000) -or $p.ExitCode -ne 0 -or !(Test-Path dist/verified.txt)) {
+            Get-Content dist/error.txt -ErrorAction SilentlyContinue
+            Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=(Get-Date).AddMinutes(-3)} -ErrorAction SilentlyContinue | Where-Object Message -Match 'TickDock' | Format-List Message
+            throw "WinUI failed $($p.ExitCode)"
+          }
+          Get-Content dist/verified.txt
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: WinUI-checks
+          path: |
+            dist/*.png
+            dist/*.txt

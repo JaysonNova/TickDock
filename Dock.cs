@@ -75,13 +75,7 @@ sealed partial class Dock : Form
         FormClosed += (s,e) => { tick.Stop(); stop?.Cancel(); tray.Dispose(); board?.Dispose(); trayCat.Dispose(); cat.Dispose(); };
     }
 
-    internal static Market[] Parse(string input)
-    {
-        var symbols = Regex.Split(input.Trim().ToUpperInvariant(), @"[\s,，]+")
-            .Select(x => x == "BTC" || x == "ETH" ? x+"USDT" : x).Distinct().ToArray();
-        if (symbols.Length > 8 || symbols.Any(x => !Regex.IsMatch(x, @"^[A-Z0-9][A-Z0-9.]{0,11}$") || x == "USDT")) return null;
-        return symbols.Select(x => new Market(x)).ToArray();
-    }
+    internal static Market[] Parse(string input) => Symbols.Parse(input);
 
     void Begin()
     {
