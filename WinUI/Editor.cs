@@ -7,10 +7,12 @@ namespace TickDockUI;
 
 public partial class App
 {
+    Action<int> selectEditorPage;
+
     void Edit(bool display)
     {
         panel.AppWindow.Hide();
-        if (editor != null) { editor.Activate(); return; }
+        if (editor != null) { selectEditorPage(display ? 1 : 0); editor.Activate(); return; }
         editor = new Window { Title="TickDock  ·  设置" };
         if (Microsoft.UI.Composition.SystemBackdrops.MicaController.IsSupported())
             editor.SystemBackdrop = new MicaBackdrop();
@@ -88,7 +90,15 @@ public partial class App
         var mode=prefs.Layout;
         var priority=prefs.First;
         Grid layout=null;
-        var interval=new NumberBox { Value=prefs.Interval,Minimum=2,Maximum=60,SpinButtonPlacementMode=NumberBoxSpinButtonPlacementMode.Inline };
+        var interval=new TextBox { Text=prefs.Interval.ToString(),MaxLength=2,Width=72,TextAlignment=TextAlignment.Center };
+        var warning=Text("",12);
+        void Adjust(int delta)
+        {
+            int value=int.TryParse(interval.Text,out int input) ? input : prefs.Interval;
+            interval.Text=Math.Clamp(value+delta,2,60).ToString();
+            warning.Text="";
+        }
+        var stepper=Row((-1,Btn("−",()=>Adjust(-1))),(-1,interval),(-1,Btn("+",()=>Adjust(1))));
         var pause=Switch(prefs.Pause);
         var logos=Switch(prefs.Logos);
         var mirror=Switch(prefs.Mirror);
@@ -97,7 +107,8 @@ public partial class App
         void Enable()
         {
             foreach (Control button in layout.Children) button.IsEnabled=!only.IsOn;
-            pause.IsEnabled=interval.IsEnabled=!only.IsOn && mode==Strip.Cycle;
+            pause.IsEnabled=!only.IsOn && mode==Strip.Cycle;
+            foreach (Control control in stepper.Children) control.IsEnabled=pause.IsEnabled;
             mirror.IsEnabled=logos.IsOn;
         }
         only.Toggled += (_,_)=>Enable();
@@ -105,23 +116,32 @@ public partial class App
         logos.Toggled += (_,_)=>Enable();
         Enable();
         var settings=Stack(10,Row((0,Text("仅显示托盘小猫")),(-1,only)),
-            Row((150,Text("行情条布局")),(0,layout)),Row((0,Text("轮播间隔（秒）")),(-1,interval)),
+            Row((150,Text("行情条布局")),(0,layout)),Row((0,Text("轮播间隔（2 至 60 秒）")),(-1,stepper)),
             Row((0,Text("悬停时暂停轮播")),(-1,pause)), Row((0,Text("面板显示汇率换算")),(-1,converter)),
             Row((0,Text("显示品牌图标")),(-1,logos)), Row((0,Text("优先使用图标镜像 images.weserv.nl")),(-1,mirror)),
             Row((150,Text("美股和 ETF 报价")),(0,first)),
-            Text("首选报价缺失或落后超过 30 秒时使用备用来源。",12,false,.72));
+            Text("首选报价缺失或落后超过 30 秒时使用备用来源。",12,false,.72),warning);
         settings.VerticalAlignment=VerticalAlignment.Top;
         var scroll=new ScrollViewer { VerticalAlignment=VerticalAlignment.Stretch };
         void SelectTab(int index) { scroll.Content=index==1 ? settings : search; }
         var nav=Segments(["自选与搜索","行情条与数据源"],display ? 1 : 0,SelectTab);
-        SelectTab(display ? 1 : 0);
+        selectEditorPage = index => {
+            for (int i=0;i<nav.Children.Count;i++)
+                ((Microsoft.UI.Xaml.Controls.Primitives.ToggleButton)nav.Children[i]).IsChecked=i==index;
+            SelectTab(index);
+        };
+        selectEditorPage(display ? 1 : 0);
         void Commit()
         {
-            if (watch.Items.Count==0) { ((Microsoft.UI.Xaml.Controls.Primitives.ToggleButton)nav.Children[0]).IsChecked=true;
-                ((Microsoft.UI.Xaml.Controls.Primitives.ToggleButton)nav.Children[1]).IsChecked=false; SelectTab(0); hint.Text="请至少添加一个标的"; return; }
+            if (watch.Items.Count==0) { selectEditorPage(0); hint.Text="请至少添加一个标的"; return; }
+            if (!int.TryParse(interval.Text,out int seconds) || seconds is <2 or >60)
+            {
+                if (pause.IsEnabled) { selectEditorPage(1); warning.Text="请输入 2 到 60 之间的整数"; return; }
+                seconds=prefs.Interval;
+            }
             prefs.Assets=watch.Items.Cast<Listing>().ToArray();
             prefs.TrayOnly=only.IsOn; prefs.Layout=mode;
-            prefs.Interval=double.IsFinite(interval.Value) ? Math.Clamp((int)interval.Value,2,60) : 5;
+            prefs.Interval=seconds;
             prefs.First=priority; prefs.Logos=logos.IsOn;
             prefs.Mirror=mirror.IsOn; prefs.Pause=pause.IsOn; prefs.Converter=converter.IsOn;
             items=prefs.Assets.Select(a=>new Market(a.Code)).ToArray();
@@ -139,7 +159,7 @@ public partial class App
             root.Children.Add(child);
         }
         editor.Content=root;
-        editor.Closed += (_,_)=> { lookup?.Cancel(); lookup?.Dispose(); editor=null; };
+        editor.Closed += (_,_)=> { lookup?.Cancel(); lookup?.Dispose(); selectEditorPage=null; editor=null; };
         editor.Activate();
     }
 }

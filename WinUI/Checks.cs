@@ -105,10 +105,14 @@ public partial class App
             }
             prefs.Light=true; Edit(false);
             await Capture(editor,"search");
-            editor.Close();
-            Edit(true);
+            selectEditorPage(1);
             await Capture(editor,"settings");
             editor.Close();
+            await Task.Delay(450);
+            Edit(true);
+            await Capture(editor,"reopened");
+            editor.Close();
+            await Task.Delay(450);
             File.WriteAllText("dist/verified.txt","WinUI windows, charts, preferences and feeds OK");
             Quit();
         }
