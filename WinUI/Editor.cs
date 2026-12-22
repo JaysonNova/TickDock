@@ -16,7 +16,7 @@ public partial class App
             editor.SystemBackdrop = new MicaBackdrop();
         var scale = Scale(editor);
         editor.AppWindow.Resize(new((int)(610*scale),(int)(710*scale)));
-        var nav = new RadioButtons { MaxColumns=2, ItemsSource=new[]{"自选与搜索","行情条与数据源"}, SelectedIndex=display ? 1 : 0 };
+
         var hint = Text("",13,false,.75);
         var query = new TextBox { PlaceholderText="搜索代码、中文名或英文名", MaxLength=60 };
         var results = new ListView { Height=145 };
@@ -108,12 +108,13 @@ public partial class App
             Row((0,Text("美股和 ETF 报价优先级")),(-1,first)),
             Text("首选报价缺失或落后超过 30 秒时使用备用来源。",12,false,.72));
         var scroll=new ScrollViewer { VerticalAlignment=VerticalAlignment.Stretch };
-        void SelectTab() { scroll.Content=nav.SelectedIndex==1 ? settings : search; }
-        nav.SelectionChanged += (_,_)=>SelectTab();
-        SelectTab();
+        void SelectTab(int index) { scroll.Content=index==1 ? settings : search; }
+        var nav=Segments(["自选与搜索","行情条与数据源"],display ? 1 : 0,SelectTab);
+        SelectTab(display ? 1 : 0);
         void Commit()
         {
-            if (watch.Items.Count==0) { nav.SelectedIndex=0; hint.Text="请至少添加一个标的"; return; }
+            if (watch.Items.Count==0) { ((Microsoft.UI.Xaml.Controls.Primitives.ToggleButton)nav.Children[0]).IsChecked=true;
+                ((Microsoft.UI.Xaml.Controls.Primitives.ToggleButton)nav.Children[1]).IsChecked=false; SelectTab(0); hint.Text="请至少添加一个标的"; return; }
             prefs.Assets=watch.Items.Cast<Listing>().ToArray();
             prefs.TrayOnly=only.IsOn; prefs.Layout=(Strip)layout.SelectedIndex;
             prefs.Interval=double.IsFinite(interval.Value) ? Math.Clamp((int)interval.Value,2,60) : 5;

@@ -20,6 +20,7 @@ public partial class App
 
     async Task Capture(Window window,string name)
     {
+        File.AppendAllText("dist/steps.txt",name+"\n");
         await Task.Delay(500);
         var bmp=new RenderTargetBitmap();
         await bmp.RenderAsync(window.Content);
@@ -31,6 +32,25 @@ public partial class App
         encoder.SetPixelData(BitmapPixelFormat.Bgra8,BitmapAlphaMode.Premultiplied,
             (uint)bmp.PixelWidth,(uint)bmp.PixelHeight,96,96,pixels);
         await encoder.FlushAsync();
+    }
+
+    async void CheckLive()
+    {
+        try
+        {
+            Require(!strip.AppWindow.IsVisible && !panel.AppWindow.IsVisible, "start hidden");
+            await Task.Delay(1200);
+            Toggle();
+            await Task.Delay(19000);
+            File.WriteAllLines("dist/quotes.txt", items.Select(m => m.Last is Quote q
+                ? $"{m.Code}: {q.PriceText} {q.Percent} {m.Source} {Status(m)} {q.Utc:O}"
+                : $"{m.Code}: no data ({m.FeedState})"));
+            ShowBoard(null);
+            panel.Activate();
+            await Capture(panel,"live");
+            Quit();
+        }
+        catch (Exception e) { Fail(e); }
     }
 
     async void RunTests()

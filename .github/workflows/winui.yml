@@ -24,6 +24,12 @@ jobs:
             throw "WinUI failed $($p.ExitCode)"
           }
           Get-Content dist/verified.txt
+          $p = Start-Process .\dist\app\TickDock.exe -WorkingDirectory $pwd.Path -ArgumentList '--check' -PassThru
+          if (!$p.WaitForExit(60000) -or $p.ExitCode -ne 0) {
+            Get-Content dist/error.txt -ErrorAction SilentlyContinue
+            throw "Live startup failed $($p.ExitCode)"
+          }
+          Get-Content dist/quotes.txt
       - uses: actions/upload-artifact@v6
         if: always()
         with:

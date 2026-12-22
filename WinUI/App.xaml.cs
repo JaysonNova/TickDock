@@ -12,6 +12,7 @@ public partial class App : Application
     static readonly string Home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TickDock");
     static readonly string Config = Path.Combine(Home, "preferences.json"), Watch = Path.Combine(Home, "watch.txt");
     const string Defaults = "BTCUSDT IBIT NVDA";
+    readonly bool liveCheck = Environment.GetCommandLineArgs().Contains("--check");
     readonly bool test = Environment.GetCommandLineArgs().Contains("--test");
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1) };
     Mutex single;
@@ -28,18 +29,19 @@ public partial class App : Application
     public App()
     {
         InitializeComponent();
-        UnhandledException += (_, e) => { if (test) Fail(e.Exception); };
+        if (test || liveCheck) Directory.CreateDirectory("dist");
+        UnhandledException += (_, e) => { if (test || liveCheck) Fail(e.Exception); };
     }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         try
         {
-            single = new Mutex(true, test ? null : @"Local\TickDock.UI", out bool first);
+            single = new Mutex(true, test || liveCheck ? null : @"Local\TickDock.UI", out bool first);
             if (!first) { Exit(); return; }
-            prefs = test ? new Options() : Options.Read(Config);
+            prefs = test || liveCheck ? new Options() : Options.Read(Config);
             string symbols = Defaults;
-            try { if (!test && File.Exists(Watch)) symbols = File.ReadAllText(Watch); }
+            try { if (!test && !liveCheck && File.Exists(Watch)) symbols = File.ReadAllText(Watch); }
             catch (IOException) { }
             items = Symbols.Parse(symbols) ?? Symbols.Parse(Defaults);
             panel = Floating("TickDock · 自选");
@@ -71,8 +73,9 @@ public partial class App : Application
                 if (panel.AppWindow.IsVisible) paint?.Invoke();
             };
             timer.Start();
+            if (liveCheck) CheckLive();
         }
-        catch (Exception e) when (test) { Fail(e); }
+        catch (Exception e) when (test || liveCheck) { Fail(e); }
     }
 
     Window Floating(string title)
@@ -120,7 +123,7 @@ public partial class App : Application
     string saveError;
     void Save()
     {
-        if (test) return;
+        if (test || liveCheck) return;
         try
         {
             Directory.CreateDirectory(Home);

@@ -70,11 +70,7 @@ public partial class App
             if (!prefs.Logos || image.Source != null || Catalog.Picture(m.Code) is not { } logo) return;
             if (!pictures.TryGetValue(m.Code, out var source))
             {
-                using var buffer = new MemoryStream();
-                logo.Save(buffer, System.Drawing.Imaging.ImageFormat.Png);
-                buffer.Position = 0;
-                source = new BitmapImage();
-                source.SetSource(buffer.AsRandomAccessStream());
+                source = ToSource(logo);
                 pictures[m.Code] = source;
             }
             grid.Children[0].Visibility = Visibility.Collapsed;
@@ -83,13 +79,48 @@ public partial class App
         return grid;
     }
 
+    static Grid Segments(string[] labels, int selectedIndex, Action<int> select)
+    {
+        var buttons = new Microsoft.UI.Xaml.Controls.Primitives.ToggleButton[labels.Length];
+        for (int i=0; i<labels.Length; i++)
+        {
+            int index=i;
+            var button = new Microsoft.UI.Xaml.Controls.Primitives.ToggleButton {
+                Content=labels[i], HorizontalAlignment=Align.Stretch, Padding=new(4,5,4,5),
+                CornerRadius=new(8), IsChecked=i==selectedIndex
+            };
+            buttons[i]=button;
+            button.Click += (_,_) => {
+                foreach(var other in buttons) other.IsChecked=other==button;
+                select(index);
+            };
+        }
+        return Row(buttons.Select(b=>(0d,(FrameworkElement)b)).ToArray());
+    }
+
+    static BitmapImage ToSource(System.Drawing.Bitmap bitmap)
+    {
+        using var buffer = new MemoryStream();
+        bitmap.Save(buffer, System.Drawing.Imaging.ImageFormat.Png);
+        buffer.Position = 0;
+        var source = new BitmapImage();
+        using var stream = buffer.AsRandomAccessStream();
+        source.SetSource(stream);
+        return source;
+    }
+
     void ShowBoard(Market asset)
     {
         paint = null;
         if (selected != asset) period = 0;
         selected = asset;
-        var header = asset == null ? Text("自选行情", 22, true) :
-            (FrameworkElement)Btn("‹  自选", () => ShowBoard(null));
+        using var icon = Cat.Make(48);
+        using var bitmap = icon.ToBitmap();
+        var summary = Text("",12,false,.72);
+        var cat = new Image { Source=ToSource(bitmap), Width=34, Height=34 };
+        FrameworkElement header = asset == null
+            ? Row((34,cat),(0,Stack(0,Text("TickDock",17,true),summary)))
+            : Btn("‹  自选", () => ShowBoard(null));
         var body = Stack(12, Row((0,header),
             (-1, Icon(prefs.Light ? "\uE708" : "\uE706", "切换明暗", () => {
                 prefs.Light = !prefs.Light; Save(); ShowBoard(selected);
@@ -105,9 +136,8 @@ public partial class App
             var list = Stack(5);
             foreach (var m in items) list.Children.Add(QuoteRow(m));
             body.Children.Add(list);
-            var foot = Text("",12,false,.68);
-            paint += () => foot.Text = $"{items.Length} 个自选    ·    {items.Count(m=>m.Last?.Change>0)} 涨    {items.Count(m=>m.Last?.Change<0)} 跌";
-            body.Children.Add(foot);
+            paint += () => summary.Text = $"{items.Length} 个自选    ·    {items.Count(m=>m.Last?.Change>0)} 涨    {items.Count(m=>m.Last?.Change<0)} 跌";
+
         }
         else Detail(body, asset);
         var root = new ScrollViewer { Content = body, RequestedTheme = prefs.Light ? ElementTheme.Light : ElementTheme.Dark,
@@ -117,8 +147,10 @@ public partial class App
             if (selected == null) panel.AppWindow.Hide(); else ShowBoard(null);
             e.Handled = true;
         };
-        panel.Content = root;
-        Position((asset == null ? 126 + 69*items.Length + (prefs.Converter ? 100 : 0) : 512) + (saveError == null ? 0 : 34));
+        if (panel.Content is not Grid host) panel.Content = host = new Grid();
+        host.Children.Clear();
+        host.Children.Add(root);
+        Position((asset == null ? 97 + 69*items.Length + (prefs.Converter ? 100 : 0) : 512) + (saveError == null ? 0 : 34));
         paint?.Invoke();
     }
 
@@ -141,6 +173,8 @@ public partial class App
         var button = Btn(Row((34,badge),(0,Stack(1,label,state)),(74,spark.Canvas),(114,Stack(1,price,pct))),
             () => ShowBoard(m), m.Info.Name + "  " + m.Code);
         button.HorizontalAlignment = button.HorizontalContentAlignment = Align.Stretch;
+        button.Background = Brush(prefs.Light ? 0xffffffu : 0x262e39u);
+        button.BorderThickness = new(0);
         button.Height = 64;
         button.Padding = new(12,4,12,4);
         return button;
@@ -162,11 +196,9 @@ public partial class App
         body.Children.Add(Row((0,price),(-1,change)));
         var chart = new Chart(m,378,155,prefs.Light,false);
         var note = Text("",12,false,.72);
-        var periods = new RadioButtons { MaxColumns = 5, ItemsSource = new[]{"1 日","1 周","1 月","3 月","1 年"}, SelectedIndex = period };
-        periods.SelectionChanged += (_,_) => {
-            if (periods.SelectedIndex < 0) return;
-            period = periods.SelectedIndex; RefreshChart(); paint?.Invoke();
-        };
+        var periods = Segments(["1 日","1 周","1 月","3 月","1 年"],period,i => {
+            period=i; RefreshChart(); paint?.Invoke();
+        });
         var candles = new ToggleSwitch { IsOn = prefs.Candles, OnContent = "蜡烛图", OffContent = "折线图" };
         candles.Toggled += (_,_) => { prefs.Candles = candles.IsOn; Save(); RefreshChart(); paint?.Invoke(); };
         body.Children.Add(periods);
