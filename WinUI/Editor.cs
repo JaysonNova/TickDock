@@ -17,7 +17,7 @@ public partial class App
         if (Microsoft.UI.Composition.SystemBackdrops.MicaController.IsSupported())
             editor.SystemBackdrop = new MicaBackdrop();
         var scale = Scale(editor);
-        editor.AppWindow.Resize(new((int)(610*scale),(int)(710*scale)));
+        editor.AppWindow.Resize(new((int)(610*scale),(int)(654*scale)));
 
         var hint = Text("",13,false,.75);
         var query = new TextBox { PlaceholderText="搜索代码、中文名或英文名", MaxLength=60 };
@@ -115,7 +115,7 @@ public partial class App
         layout=Segments(["并排","轮播","双行"],(int)mode,i=> { mode=(Strip)i; Enable(); });
         logos.Toggled += (_,_)=>Enable();
         Enable();
-        var settings=Stack(10,Row((0,Text("仅显示托盘小猫")),(-1,only)),
+        var settings=Stack(16,Row((0,Text("仅显示托盘小猫")),(-1,only)),
             Row((150,Text("行情条布局")),(0,layout)),Row((0,Text("轮播间隔（2 至 60 秒）")),(-1,stepper)),
             Row((0,Text("悬停时暂停轮播")),(-1,pause)), Row((0,Text("面板显示汇率换算")),(-1,converter)),
             Row((0,Text("显示品牌图标")),(-1,logos)), Row((0,Text("优先使用图标镜像 images.weserv.nl")),(-1,mirror)),

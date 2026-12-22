@@ -96,6 +96,14 @@ public partial class App
             await Capture(panel,"line");
             Toggle();
             Require(!panel.AppWindow.IsVisible,"close");
+            prefs.Converter=true;
+            rateDate="示例汇率";
+            rates=[1,155,7.1];
+            Toggle();
+            Require(panel.AppWindow.IsVisible,"reopen from tray");
+            await Capture(panel,"converter");
+            Toggle();
+            prefs.Converter=false;
             prefs.TrayOnly=false;
             foreach(var type in Enum.GetValues<Strip>())
             {
