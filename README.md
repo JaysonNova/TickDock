@@ -1,5 +1,30 @@
 # TickDock
 
+## WinUI 3 预览版
+
+在 [WinUI 构建记录](https://github.com/JaysonNova/TickDock/actions/workflows/winui.yml?query=branch%3Acodex%2Fwinui3) 中打开成功的构建，登录 GitHub 后从 Artifacts 下载 **TickDock-WinUI-x64**，解压并运行安装包。适用于 Windows 10 2004（内部版本 19041）及以上的 x64 系统。包含 .NET 10 和 Windows App SDK 运行时，安装包未签名。
+
+1. 先右键退出旧版。两版共用自选、主题和行情设置，一次运行一个版本。
+2. 从开始菜单启动 **TickDock WinUI**，单击托盘小猫查看自选。选择报价进入图表，用开关切换折线和蜡烛图。右键托盘可恢复独立行情条。
+3. 预览版安装在 `%LOCALAPPDATA%\Programs\TickDock.WinUI`，可单独卸载。退出预览版后，仍可启动原版。
+
+主界面、行情条和设置使用 WinUI 3。托盘通过 Windows Shell 注册。行情、标的搜索、K 线聚合和配置读取与经典版共用。预览版不包含价格提醒。
+
+### 从源码构建预览版
+
+在安装 .NET 10 SDK、Windows SDK 和 NSIS 3 的 Windows x64 系统上，使用 PowerShell 7 从仓库根目录执行以下命令。请使用空的发布目录。
+
+```powershell
+dotnet publish WinUI/TickDock.csproj -c Release -o dist/app
+Start-Process .\dist\app\TickDock.exe -ArgumentList '--test' -Wait
+Start-Process .\dist\app\TickDock.exe -ArgumentList '--check' -Wait
+pwsh -File packaging/winui.ps1
+```
+
+`--test` 使用示例数据检查界面和旧版配置，`--check` 会联网读取默认标的并输出 `dist/quotes.txt`。截图和安装包均在 `dist`。行情接口偶尔不可用时，联网检查保留每个来源的实际结果。
+
+## 经典版 1.4.0（Windows Forms）
+
 [![Windows 构建与安装测试](https://github.com/JaysonNova/TickDock/actions/workflows/windows.yml/badge.svg)](https://github.com/JaysonNova/TickDock/actions/workflows/windows.yml)
 [![最新版本](https://img.shields.io/github/v/release/JaysonNova/TickDock)](https://github.com/JaysonNova/TickDock/releases/latest)
 

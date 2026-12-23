@@ -6,29 +6,6 @@ using System.Threading;
 using System.Windows.Forms;
 using System.Web.Script.Serialization;
 
-enum Strip { Side, Cycle, Stack }
-enum Priority { TradingView, Tencent }
-
-sealed class Options
-{
-    public Strip Layout;
-    public Priority First;
-    public int Interval=5;
-    public bool Logos=true, Mirror=true, Pause=true, Light=true;
-    public bool TrayOnly=true, Converter, Candles;
-    public Listing[] Assets=new Listing[0];
-    public static Options Read(string path)
-    {
-        try {
-            var result=new JavaScriptSerializer().Deserialize<Options>(File.ReadAllText(path));
-            if(result!=null && result.Assets!=null && result.Assets.All(a=>a!=null) &&
-               Enum.IsDefined(typeof(Strip),result.Layout) && Enum.IsDefined(typeof(Priority),result.First)
-               && result.Interval>=2 && result.Interval<=60) return result;
-        } catch(Exception) {}
-        return new Options();
-    }
-}
-
 sealed partial class Dock
 {
     static readonly string OptionsPath=Path.Combine(Path.GetDirectoryName(Config),"preferences.json");
