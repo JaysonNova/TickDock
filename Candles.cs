@@ -40,7 +40,6 @@ sealed partial class Market
     readonly Dictionary<ChartRange, Candle[]> rangeBars = new();
     readonly Dictionary<ChartRange, DateTime> rangeFetched = new();
     readonly SemaphoreSlim chartGate = new(1, 1);
-    DateTime requested;
 
     internal static Candle ParseBar(object[] v,bool tencent)
     {
@@ -83,7 +82,7 @@ sealed partial class Market
     {
         var valid = RegularHours(bars);
         if (valid.Length == 0) return valid;
-        var date = valid[^1].Time.Date;
+        var date = valid[valid.Length - 1].Time.Date;
         return valid.Where(b => b.Time.Date == date).ToArray();
     }
 
@@ -259,7 +258,7 @@ sealed partial class Market
         if (Crypto || range == ChartRange.Year) selected = bars;
         if (selected.Length == 0) return selected;
 
-        var last = selected[^1].Time;
+        var last = selected[selected.Length - 1].Time;
         if (plan.LatestTradingDay && !Crypto)
         {
             var date = last.Date;
