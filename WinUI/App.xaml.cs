@@ -22,6 +22,7 @@ public partial class App : Application
     Market[] items;
     CancellationTokenSource feeds;
     int seconds, rotation, current;
+    ChartRange range = ChartRange.Day;
     bool top = true, over, exiting;
     long dismissed;
     PointInt32 anchor, dismissedAt;

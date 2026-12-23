@@ -20,7 +20,8 @@ public partial class App
         string[] labels = [];
         string summary;
         object lastSeries;
-        int lastPeriod = -1, count;
+        ChartRange? lastRange;
+        int count;
         bool wasCandles;
         public Chart(Market m, double w, double h, bool day, bool small)
         {
@@ -40,24 +41,25 @@ public partial class App
         }
         double X(int i) => width*(i+.5)/labels.Length;
         static string Money(double n) => n.ToString(n<1 ? "0.00######" : "0.00##");
-        public void Update(int period,bool candles)
+        public void Update(ChartRange range,bool candles)
         {
             var m=market;
-            var points=(mini ? m.Minutes.Count>=2 : period==0) ? m.Minutes : m.Days;
-            object series=candles ? (period==0 ? m.SessionBars : m.DailyBars) : points;
-            int size=candles ? ((Candle[])series).Length : points.Count;
-            if (series==lastSeries && period==lastPeriod && candles==wasCandles && count==size) return;
-            lastSeries=series; lastPeriod=period; wasCandles=candles; count=size;
+            var bars = m.ChartBars(range);
+            var points = mini ? m.Minutes : bars.Select(bar =>
+                new KeyValuePair<string,double>(bar.Time.ToString("MM/dd HH:mm"), bar.Close)).ToList();
+            object series = candles ? bars : points;
+            int size = candles ? bars.Length : points.Count;
+            if (series==lastSeries && lastRange==range && candles==wasCandles && count==size) return;
+            lastSeries=series; lastRange=range; wasCandles=candles; count=size;
             Canvas.Children.Clear();
             labels=[];
             double lo,hi;
             double Y(double value) => 3+(height-6)*(hi==lo ? .5 : (hi-value)/(hi-lo));
             if (candles)
             {
-                var bars=m.ChartBars(period);
                 if (bars.Length==0) { Caption.Text=summary="暂无完整开高低收数据，可切换到折线图"; return; }
                 lo=bars.Min(b=>b.Low); hi=bars.Max(b=>b.High);
-                string Stamp(Candle b) => b.Time.ToString(period==0 ? "MM/dd HH:mm" : "yyyy/MM/dd");
+                string Stamp(Candle b) => b.Time.ToString(range is ChartRange.Hour or ChartRange.FourHours or ChartRange.Day or ChartRange.Week or ChartRange.Month ? "MM/dd HH:mm" : "yyyy/MM/dd");
                 labels=bars.Select(b=>$"{Stamp(b)}   开 {Money(b.Open)}  高 {Money(b.High)}  低 {Money(b.Low)}  收 {Money(b.Close)}").ToArray();
                 double bw=Math.Clamp(width/bars.Length*.65,1,22);
                 for(int i=0;i<bars.Length;i++)
@@ -74,8 +76,7 @@ public partial class App
             }
             else
             {
-                int n=mini ? 30 : (m.Crypto ? new[]{0,7,30,90,365} : new[]{0,5,22,65,252})[period];
-                var data=points==m.Minutes ? points.ToArray() : points.TakeLast(n).ToArray();
+                var data = points.ToArray();
                 if(data.Length<2) { Caption.Text=summary="暂无该时段走势"; return; }
                 lo=data.Min(p=>p.Value); hi=data.Max(p=>p.Value);
                 labels=data.Select(p=>p.Key+"    "+Money(p.Value)).ToArray();

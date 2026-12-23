@@ -42,6 +42,8 @@ public partial class App
             await Task.Delay(1200);
             Toggle();
             await Task.Delay(19000);
+            await Task.WhenAll(items.Select(item => item.GetBars(ChartRange.Week)));
+            Require(items.Any(item => item.ChartBars(ChartRange.Week).Length > 5), "week has intraday bars");
             File.WriteAllLines("dist/quotes.txt", items.Select(m => m.Last is Quote q
                 ? $"{m.Code}: {q.PriceText} {q.Percent} {m.Source} {Status(m)} {q.Utc:O}"
                 : $"{m.Code}: no data ({m.FeedState})"));
@@ -66,7 +68,8 @@ public partial class App
             Require(Options.Read(path) is { First:Priority.Tencent, Candles:true, Assets:[{Code:"NVDA"}] },"settings roundtrip");
             Require(Catalog.ParseResults("""{"symbols":[{"symbol":"IBM","prefix":"NYSE"}]}""").Single().Code=="IBM","search");
             Require(Symbols.Parse("btc IBIT NVDA BTCUSDT").Length==3,"symbols");
-            Require(items[1].ChartBars(1).Length > 5, "week keeps intraday bars");
+            Require(ChartRange.Week.Plan().Resolution == "30" && ChartRange.Week.Plan().Count == 400,
+                "week uses 30 minute history");
             var now=DateTimeOffset.UtcNow;
             items[0].Coin(serializer.Serialize(new { s="BTCUSDT", c="93216.77", P="1.42", E=now.ToUnixTimeMilliseconds() }),true);
             Require(items[0].Last.Price==93216.77,"Binance");

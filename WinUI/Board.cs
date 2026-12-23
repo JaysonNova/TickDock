@@ -14,7 +14,6 @@ public partial class App
 {
     Action paint;
     Market selected;
-    int period;
     static SolidColorBrush Brush(uint rgb) => new(Color.FromArgb(255,(byte)(rgb>>16),(byte)(rgb>>8),(byte)rgb));
     static SolidColorBrush Trend(bool up, bool light) =>
         Brush(light ? up ? 0x007653u : 0xc33445u : up ? 0x57dfafu : 0xff8795u);
@@ -112,7 +111,7 @@ public partial class App
     void ShowBoard(Market asset)
     {
         paint = null;
-        if (selected != asset) period = 0;
+        if (selected != asset) range = ChartRange.Day;
         selected = asset;
         using var icon = Cat.Make(48);
         using var bitmap = icon.ToBitmap();
@@ -180,9 +179,13 @@ public partial class App
         return button;
     }
 
-    void RefreshChart()
+    async void RefreshChart()
     {
-        if (!test && selected != null && period == 0 && prefs.Candles) _ = selected.GetBars();
+        if (test || selected == null) return;
+        var asset = selected;
+        var requested = range;
+        await asset.GetBars(requested);
+        if (selected == asset && range == requested) paint?.Invoke();
     }
 
     void Detail(StackPanel body, Market m)
@@ -196,8 +199,9 @@ public partial class App
         body.Children.Add(Row((0,price),(-1,change)));
         var chart = new Chart(m,378,155,prefs.Light,false);
         var note = Text("",12,false,.72);
-        var periods = Segments(["1 日","1 周","1 月","3 月","1 年"],period,i => {
-            period=i; RefreshChart(); paint?.Invoke();
+        var periods = Segments(ChartRanges.All.Select(value => value.Plan().Title).ToArray(),range.Index(),i => {
+            range = ChartRanges.All[i];
+            RefreshChart();
         });
         var candles = new ToggleSwitch { IsOn = prefs.Candles, OnContent = "蜡烛图", OffContent = "折线图" };
         candles.Toggled += (_,_) => { prefs.Candles = candles.IsOn; Save(); RefreshChart(); paint?.Invoke(); };
@@ -206,18 +210,17 @@ public partial class App
         body.Children.Add(chart.Caption);
         body.Children.Add(chart.Canvas);
         body.Children.Add(source);
-        RefreshChart();
         paint += () => {
             price.Text = m.Last?.PriceText ?? "—";
             change.Text = m.Last?.Percent ?? "";
             change.Foreground = Trend(m.Last?.Change >= 0,prefs.Light);
             source.Text = m.Last is Quote q ? $"{m.Source}  ·  {Status(m)}  ·  {q.Utc.ToLocalTime():MM/dd HH:mm:ss}" : Status(m);
-            var feed = period != 0 ? (m.Crypto ? "Binance" : "腾讯证券") :
-                prefs.Candles ? m.BarSource : m.Crypto ? "Binance" : "腾讯证券";
-            var unit = period == 0 ? m.Crypto ? "UTC" : "美东常规时段" : period == 4 && prefs.Candles ? "周线" : "日线";
-            note.Text = (period == 0 && m.BarFailure && prefs.Candles ? "更新失败 · " : "") + feed + "  " + unit;
-            chart.Update(period,prefs.Candles);
+            var feed = m.BarSource.Length == 0 ? (m.Crypto ? "Binance" : "腾讯证券") : m.BarSource;
+            var unit = range == ChartRange.Day ? m.Crypto ? "UTC" : "美东常规时段" : range.Plan().Title;
+            note.Text = (m.BarFailure && prefs.Candles ? "更新失败 · " : "") + feed + "  " + unit;
+            chart.Update(range,prefs.Candles);
         };
+        RefreshChart();
     }
 
     static readonly HttpClient web = new() { Timeout = TimeSpan.FromSeconds(8) };

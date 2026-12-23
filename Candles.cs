@@ -37,6 +37,9 @@ sealed partial class Market
     internal Candle[] DailyBars=Array.Empty<Candle>(), SessionBars=Array.Empty<Candle>();
     internal string BarSource="";
     internal bool LoadingBars, BarFailure;
+    readonly Dictionary<ChartRange, Candle[]> rangeBars = new();
+    readonly Dictionary<ChartRange, DateTime> rangeFetched = new();
+    readonly SemaphoreSlim chartGate = new(1, 1);
     DateTime requested;
 
     internal static Candle ParseBar(object[] v,bool tencent)
@@ -59,12 +62,29 @@ sealed partial class Market
         return Candle.Combine(history,t=>t.Date.AddDays(-(((int)t.DayOfWeek+6)%7)));
     }
 
+    public Candle[] ChartBars(ChartRange range)
+    {
+        if (rangeBars.TryGetValue(range, out var bars)) return bars;
+        return range == ChartRange.Day ? SessionBars : DailyBars;
+    }
+
+    internal static Candle[] RegularHours(IEnumerable<Candle> bars)
+    {
+        return bars.Where(b => b != null
+            && b.Time.TimeOfDay >= TimeSpan.FromMinutes(570)
+            && b.Time.TimeOfDay < TimeSpan.FromHours(16))
+            .OrderBy(b => b.Time)
+            .GroupBy(b => b.Time)
+            .Select(g => g.Last())
+            .ToArray();
+    }
+
     internal static Candle[] RegularSession(IEnumerable<Candle> bars)
     {
-        var valid=bars.Where(b=>b!=null && b.Time.TimeOfDay>=TimeSpan.FromMinutes(570)
-            && b.Time.TimeOfDay<TimeSpan.FromHours(16)).OrderBy(b=>b.Time).ToArray();
-        if(valid.Length==0)return valid;
-        return valid.Where(b=>b.Time.Date==valid.Last().Time.Date).GroupBy(b=>b.Time).Select(g=>g.Last()).ToArray();
+        var valid = RegularHours(bars);
+        if (valid.Length == 0) return valid;
+        var date = valid[^1].Time.Date;
+        return valid.Where(b => b.Time.Date == date).ToArray();
     }
 
     static Candle StockBar(object stamp,object o,object h,object l,object c)
@@ -74,7 +94,7 @@ sealed partial class Market
         return Candle.From(TimeZoneInfo.ConvertTimeFromUtc(utc,Eastern),Num(o),Num(h),Num(l),Num(c));
     }
 
-    async Task<Candle[]> TradingViewBars()
+    async Task<Candle[]> TradingViewBars(string resolution, int count)
     {
         if(Symbol==null)return Array.Empty<Candle>();
         using(var ws=new ClientWebSocket())
@@ -90,7 +110,7 @@ sealed partial class Market
             Task Call(string m,params object[] p)=>Send(json.Serialize(new{m,p}));
             await Call("chart_create_session",id,"");
             await Call("resolve_symbol",id,"sym","="+json.Serialize(new{symbol=Symbol,session="regular",adjustment="splits"}));
-            await Call("create_series",id,"s1","s1","sym","5",100,"");
+            await Call("create_series",id,"s1","s1","sym",resolution,count,"");
             var buf=new byte[262144];
             while(ws.State==WebSocketState.Open){
                 int n=0;
@@ -111,7 +131,9 @@ sealed partial class Market
                     var series=(Map)((object[])message["p"])[1];
                     if(!series.TryGetValue("s1",out object set) || !((Map)set).TryGetValue("s",out object values))continue;
                     var rows=((object[])values).Cast<Map>().Select(r=>(object[])r["v"]).Where(v=>v.Length>=5);
-                    return RegularSession(rows.Select(v=>StockBar(v[0],v[1],v[2],v[3],v[4])));
+                    return rows.Select(v => StockBar(v[0],v[1],v[2],v[3],v[4]))
+                        .Where(v => v != null)
+                        .ToArray();
                 }
             }
         }
@@ -136,21 +158,129 @@ sealed partial class Market
         }
     }
 
-    public async Task GetBars()
+    public Task GetBars() => GetBars(ChartRange.Day);
+
+    public async Task GetBars(ChartRange range)
     {
-        if(Crypto || LoadingBars || (DateTime.UtcNow-requested).TotalSeconds<60)return;
-        LoadingBars=true;
-        requested=DateTime.UtcNow;
-        try{
+        if (Crypto && range == ChartRange.Day && SessionBars.Length > 0
+            && IsFresh(range)) return;
+        if (!Crypto && rangeBars.ContainsKey(range)
+            && IsFresh(range)) return;
+
+        await chartGate.WaitAsync();
+        try
+        {
+            if (!Crypto && rangeBars.ContainsKey(range)
+                && IsFresh(range)) return;
+
+            LoadingBars = true;
+            var plan = range.Plan();
             Candle[] bars;
-            try {bars=await TradingViewBars();}catch(Exception){bars=Array.Empty<Candle>();}
-            var source="TradingView";
-            if(bars.Length==0){bars=await YahooBars();source="Yahoo";}
-            if(bars.Length==0)throw new FormatException();
-            SessionBars=bars;
-            BarSource=source;
-            BarFailure=false;
-        }catch(Exception){BarFailure=true;}
-        finally{LoadingBars=false;}
+            var source = "TradingView";
+
+            try
+            {
+                bars = Crypto
+                    ? await BinanceBars(plan)
+                    : await TradingViewBars(plan.Resolution, plan.Count);
+            }
+            catch (Exception)
+            {
+                bars = Array.Empty<Candle>();
+            }
+
+            if (bars.Length == 0 && !Crypto && range == ChartRange.Day)
+            {
+                try
+                {
+                    bars = await YahooBars();
+                    source = "Yahoo";
+                }
+                catch (Exception)
+                {
+                    bars = Array.Empty<Candle>();
+                }
+            }
+
+            bars = TrimChartBars(bars, range);
+            if (bars.Length < 2) throw new FormatException();
+
+            rangeBars[range] = bars;
+            rangeFetched[range] = DateTime.UtcNow;
+            if (range == ChartRange.Day) SessionBars = bars;
+            BarSource = source;
+            BarFailure = false;
+        }
+        catch (Exception)
+        {
+            BarFailure = true;
+        }
+        finally
+        {
+            LoadingBars = false;
+            chartGate.Release();
+        }
     }
+
+    bool IsFresh(ChartRange range) => rangeFetched.TryGetValue(range, out var fetched)
+        && DateTime.UtcNow - fetched < TimeSpan.FromMinutes(1);
+
+    async Task<Candle[]> BinanceBars(ChartPlan plan)
+    {
+        var interval = plan.Resolution switch
+        {
+            "1" => "1m",
+            "5" => "5m",
+            "30" => "30m",
+            "120" => "2h",
+            "1D" => "1d",
+            _ => throw new ArgumentOutOfRangeException(nameof(plan))
+        };
+        var response = await Web.GetStringAsync(
+            Binance + "klines?symbol=" + Code + "&interval=" + interval + "&limit=" + plan.Count);
+        return ((object[])new JavaScriptSerializer().DeserializeObject(response))
+            .Cast<object[]>()
+            .Select(ParseCryptoBar)
+            .Where(v => v != null)
+            .ToArray();
+    }
+
+    Candle ParseCryptoBar(object[] values)
+    {
+        if (values.Length < 5) return null;
+        return ParseBar(values, false);
+    }
+
+    Candle[] TrimChartBars(Candle[] bars, ChartRange range)
+    {
+        if (bars.Length == 0) return bars;
+        var plan = range.Plan();
+        var selected = range == ChartRange.Year && !Crypto ? bars : RegularHours(bars);
+        if (Crypto || range == ChartRange.Year) selected = bars;
+        if (selected.Length == 0) return selected;
+
+        var last = selected[^1].Time;
+        if (plan.LatestTradingDay && !Crypto)
+        {
+            var date = last.Date;
+            return selected.Where(v => v.Time.Date == date).ToArray();
+        }
+        if (Crypto && range == ChartRange.Day)
+        {
+            var cutoff = last - TimeSpan.FromDays(1);
+            return selected.Where(v => v.Time > cutoff).ToArray();
+        }
+        if (range == ChartRange.Month)
+        {
+            var cutoff = last.AddMonths(-1);
+            return selected.Where(v => v.Time > cutoff).ToArray();
+        }
+        if (plan.Window is { } window)
+        {
+            var cutoff = last - window;
+            return selected.Where(v => v.Time > cutoff).ToArray();
+        }
+        return selected;
+    }
+
 }
